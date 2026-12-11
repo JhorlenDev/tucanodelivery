@@ -47,3 +47,24 @@ class ProductViewSet(CatalogViewSet):
         if search:
             qs = qs.filter(name__icontains=search)
         return qs.order_by("name", "pk")
+
+
+from .models import OptionGroup, ProductOption
+from .serializers import OptionGroupSerializer, ProductOptionSerializer
+
+class OptionGroupViewSet(CatalogViewSet):
+    serializer_class = OptionGroupSerializer
+
+    def get_queryset(self):
+        if not hasattr(self, "branch"):
+            return OptionGroup.objects.none()
+        qs = OptionGroup.objects.filter(product__category__company=self.branch.company)
+        return qs.order_by("name", "pk")
+
+class ProductOptionViewSet(CatalogViewSet):
+    serializer_class = ProductOptionSerializer
+
+    def get_queryset(self):
+        if not hasattr(self, "branch"):
+            return ProductOption.objects.none()
+        return ProductOption.objects.filter(group__product__category__company=self.branch.company).order_by("name", "pk")
