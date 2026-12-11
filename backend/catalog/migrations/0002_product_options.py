@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
             ("product", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="option_groups", to="catalog.product")),
         ], options={"constraints": [
             models.UniqueConstraint(fields=("product", "name"), name="catalog_unique_group"),
-            models.CheckConstraint(condition=models.Q(max_choices__gte=models.F("min_choices"), max_choices__gte=1), name="catalog_group_choice_range"),
+            models.CheckConstraint(condition=models.Q(max_choices__gte=models.F("min_choices")) & models.Q(max_choices__gte=1), name="catalog_group_choice_range"),
         ]}),
         migrations.CreateModel(name="ProductOption", fields=[
             ("id", models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
