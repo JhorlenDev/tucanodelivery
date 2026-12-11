@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 from django.http import JsonResponse
 
 def health(request):
@@ -10,6 +10,7 @@ from accounts.views import MeView
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView, TokenBlacklistView
 
 urlpatterns = [
+    path("api/v1/catalog/", include("catalog.urls")),
     path('api/v1/auth/token/', TokenObtainPairView.as_view()),
     path('api/v1/auth/refresh/', TokenRefreshView.as_view()),
     path('api/v1/auth/logout/', TokenBlacklistView.as_view()),
