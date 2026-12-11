@@ -38,7 +38,7 @@ class OptionGroup(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["product", "name"], name="catalog_unique_group"),
-            models.CheckConstraint(condition=models.Q(max_choices__gte=models.F("min_choices"), max_choices__gte=1), name="catalog_group_choice_range"),
+            models.CheckConstraint(condition=models.Q(max_choices__gte=models.F("min_choices")) & models.Q(max_choices__gte=1), name="catalog_group_choice_range"),
         ]
 
 class ProductOption(models.Model):
