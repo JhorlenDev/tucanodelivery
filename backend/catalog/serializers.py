@@ -30,3 +30,56 @@ class ProductSerializer(serializers.ModelSerializer):
         if not value.active:
             raise serializers.ValidationError("Categoria inativa.")
         return value
+
+
+from .models import OptionGroup, ProductOption
+
+class OptionGroupSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OptionGroup
+        fields = ("id", "product", "name", "min_choices", "max_choices", "active")
+
+    def get_fields(self):
+        fields = super().get_fields()
+        view = self.context.get("view")
+        fields["product"].queryset = Product.objects.filter(category__company=view.branch.company) if view and hasattr(view, "branch") else Product.objects.none()
+        if self.instance is not None:
+            fields["product"].read_only = True
+        return fields
+
+    def validate(self, attrs):
+        minimum = attrs.get("min_choices", getattr(self.instance, "min_choices", 0))
+        maximum = attrs.get("max_choices", getattr(self.instance, "max_choices", 1))
+        if minimum > maximum or maximum < 1:
+            raise serializers.ValidationError("Limites de seleção inválidos.")
+        product = attrs.get("product", getattr(self.instance, "product", None))
+        name = attrs.get("name", getattr(self.instance, "name", None))
+        qs = OptionGroup.objects.filter(product=product, name=name)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Grupo já cadastrado.")
+        return attrs
+
+class ProductOptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductOption
+        fields = ("id", "group", "name", "price_delta", "active")
+
+    def get_fields(self):
+        fields = super().get_fields()
+        view = self.context.get("view")
+        fields["group"].queryset = OptionGroup.objects.filter(product__category__company=view.branch.company) if view and hasattr(view, "branch") else OptionGroup.objects.none()
+        if self.instance is not None:
+            fields["group"].read_only = True
+        return fields
+
+    def validate(self, attrs):
+        group = attrs.get("group", getattr(self.instance, "group", None))
+        name = attrs.get("name", getattr(self.instance, "name", None))
+        qs = ProductOption.objects.filter(group=group, name=name)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Opção já cadastrada.")
+        return attrs
