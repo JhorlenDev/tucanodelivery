@@ -6,7 +6,7 @@ ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split("
 ROOT_URLCONF = "config.urls"
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes",
-    "django.contrib.sessions", "rest_framework", "drf_spectacular",
+    "django.contrib.sessions", "rest_framework", "drf_spectacular", "tenants",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
