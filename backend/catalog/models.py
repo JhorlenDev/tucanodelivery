@@ -25,3 +25,31 @@ class Product(models.Model):
     class Meta:
         indexes = [models.Index(fields=["category", "active", "name"], name="catalog_product_lookup")]
         constraints = [models.CheckConstraint(condition=models.Q(price__gte=0), name="catalog_price_nonnegative")]
+
+
+class OptionGroup(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="option_groups")
+    name = models.CharField(max_length=120)
+    min_choices = models.PositiveIntegerField(default=0)
+    max_choices = models.PositiveIntegerField(default=1)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["product", "name"], name="catalog_unique_group"),
+            models.CheckConstraint(condition=models.Q(max_choices__gte=models.F("min_choices"), max_choices__gte=1), name="catalog_group_choice_range"),
+        ]
+
+class ProductOption(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    group = models.ForeignKey(OptionGroup, on_delete=models.PROTECT, related_name="options")
+    name = models.CharField(max_length=120)
+    price_delta = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"), validators=[MinValueValidator(Decimal("0"))])
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["group", "name"], name="catalog_unique_option"),
+            models.CheckConstraint(condition=models.Q(price_delta__gte=0), name="catalog_option_price_nonnegative"),
+        ]
