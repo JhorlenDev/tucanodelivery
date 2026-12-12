@@ -76,3 +76,37 @@ class OrderDetail(BranchMixin, generics.RetrieveAPIView):
     def get_queryset(self):
         self.require_roles(SELL_ROLES)
         return Order.objects.filter(branch=self.branch).prefetch_related("items")
+
+# Production queue is independent of payment and sales permissions.
+PRODUCTION_ROLES = [Membership.Role.OWNER, Membership.Role.MANAGER, Membership.Role.KITCHEN]
+
+class ProductionQueue(BranchMixin, generics.ListAPIView):
+    serializer_class = OrderSerializer
+
+    def get_queryset(self):
+        self.require_roles(PRODUCTION_ROLES)
+        return Order.objects.filter(
+            branch=self.branch,
+            production_status__in=[Order.Production.PENDING, Order.Production.PREPARING, Order.Production.READY],
+        ).prefetch_related("items").order_by("created_at", "pk")
+
+class ProductionStatus(BranchMixin, generics.GenericAPIView):
+    serializer_class = OrderSerializer
+
+    @transaction.atomic
+    def patch(self, request, *args, **kwargs):
+        self.require_roles(PRODUCTION_ROLES)
+        order = get_object_or_404(Order.objects.select_for_update(), branch=self.branch, pk=kwargs["pk"])
+        target = request.data.get("production_status")
+        transitions = {
+            Order.Production.PENDING: Order.Production.PREPARING,
+            Order.Production.PREPARING: Order.Production.READY,
+        }
+        if not isinstance(target, str) or target not in (Order.Production.PREPARING, Order.Production.READY):
+            raise ValidationError({"production_status": "Estado de preparo inválido."})
+        if target != order.production_status:
+            if transitions.get(order.production_status) != target:
+                raise ValidationError({"production_status": "Transição de preparo inválida."})
+            order.production_status = target
+            order.save(update_fields=["production_status"])
+        return Response(self.get_serializer(order).data)
