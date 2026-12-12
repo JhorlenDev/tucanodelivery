@@ -1,7 +1,9 @@
 from django.urls import path
-from .views import TableList, TabList, OrderList, OrderDetail
+from .views import TableList, TabList, OrderList, OrderDetail, ProductionQueue, ProductionStatus
 
 urlpatterns = [
+    path("<uuid:branch_id>/production/", ProductionQueue.as_view()),
+    path("<uuid:branch_id>/production/<uuid:pk>/", ProductionStatus.as_view()),
     path("<uuid:branch_id>/tables/", TableList.as_view()),
     path("<uuid:branch_id>/tabs/", TabList.as_view()),
     path("<uuid:branch_id>/orders/", OrderList.as_view()),
