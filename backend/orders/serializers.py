@@ -4,6 +4,8 @@ from .models import ServiceTable, Tab, Order, OrderItem
 from .services import order_total
 
 class TableSerializer(serializers.ModelSerializer):
+    active = serializers.BooleanField(default=True)
+
     class Meta:
         model = ServiceTable
         fields = ("id", "name", "active")
