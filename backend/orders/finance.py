@@ -18,6 +18,8 @@ class PaymentInput(serializers.Serializer):
     tab_id = serializers.UUIDField(required=False, allow_null=True, default=None)
     order_id = serializers.UUIDField(required=False, allow_null=True, default=None)
 
+    cash_session_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+
     def validate(self, attrs):
         if (attrs["tab_id"] is None) == (attrs["order_id"] is None):
             raise serializers.ValidationError("Informe apenas uma comanda ou pedido.")
@@ -27,7 +29,7 @@ class PaymentInput(serializers.Serializer):
 class PaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
-        fields = ("id", "tab", "order", "method", "amount", "idempotency_key", "recorded_by", "created_at")
+        fields = ("id", "tab", "order", "cash_session", "method", "amount", "idempotency_key", "recorded_by", "created_at")
         read_only_fields = fields
 
 
@@ -41,7 +43,7 @@ class PaymentList(BranchMixin, generics.ListCreateAPIView):
     def get_queryset(self):
         self.require_roles(PAYMENT_ROLES)
         queryset = Payment.objects.filter(branch=self.branch)
-        for field in ("tab", "order"):
+        for field in ("tab", "order", "cash_session"):
             value = self.request.query_params.get(field)
             if value is not None:
                 value = serializers.UUIDField().run_validation(value)
