@@ -93,7 +93,7 @@ def payment_balance(target):
     return {"total": total, "paid": paid, "balance": total - paid}
 
 @transaction.atomic
-def record_payment(*, branch, user, key, method, amount, tab_id=None, order_id=None):
+def record_payment(*, branch, user, key, method, amount, tab_id=None, order_id=None, cash_session_id=None):
     payment_authorize(branch, user)
     if (tab_id is None) == (order_id is None):
         raise ValidationError("Informe apenas uma comanda ou pedido.")
@@ -102,9 +102,15 @@ def record_payment(*, branch, user, key, method, amount, tab_id=None, order_id=N
     Branch.objects.select_for_update().get(pk=branch.pk)
     existing = Payment.objects.filter(branch=branch, idempotency_key=key).first()
     if existing:
-        if (existing.tab_id, existing.order_id, existing.method, existing.amount, existing.recorded_by_id) != (tab_id, order_id, method, amount, user.pk):
+        if (existing.tab_id, existing.order_id, existing.method, existing.amount, existing.recorded_by_id, existing.cash_session_id) != (tab_id, order_id, method, amount, user.pk, cash_session_id):
             raise ValidationError("Chave de pagamento reutilizada com dados diferentes.")
         return existing, False
+    if cash_session_id is not None:
+        from .cash_services import locked_session, authorize_session
+        session = locked_session(branch, cash_session_id)
+        authorize_session(branch, user, session)
+        if session.closed_at is not None or not session.terminal.active:
+            raise ValidationError("Sessão de caixa indisponível.")
     if tab_id is not None:
         target = Tab.objects.select_for_update().filter(branch=branch, pk=tab_id, status=Tab.Status.OPEN).first()
     else:
@@ -113,7 +119,7 @@ def record_payment(*, branch, user, key, method, amount, tab_id=None, order_id=N
         raise ValidationError("Comanda ou pedido indisponível para pagamento.")
     if amount > payment_balance(target)["balance"]:
         raise ValidationError("Pagamento excede o saldo.")
-    return Payment.objects.create(branch=branch, tab_id=tab_id, order_id=order_id, method=method, amount=amount, idempotency_key=key, recorded_by=user), True
+    return Payment.objects.create(branch=branch, tab_id=tab_id, order_id=order_id, cash_session_id=cash_session_id, method=method, amount=amount, idempotency_key=key, recorded_by=user), True
 
 @transaction.atomic
 def close_tab(*, branch, user, tab_id):
