@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError, PermissionDenied
 from tenants.access import has_branch_role
 from tenants.models import Branch, Membership
 from catalog.models import Product, OptionGroup, ProductOption
-from .models import ServiceTable, Tab, Order, OrderItem
+from .models import ServiceTable, Tab, Order, OrderItem, Payment
 
 SELL_ROLES = [Membership.Role.OWNER, Membership.Role.MANAGER, Membership.Role.ATTENDANT, Membership.Role.CASHIER]
 
@@ -79,3 +79,57 @@ def create_order(*, branch, user, key, channel, modality, items, tab_id=None):
 
 def order_total(order):
     return sum(((line.quantity * line.unit_price).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) for line in order.items.all()), Decimal("0.00"))
+
+PAYMENT_ROLES = [Membership.Role.OWNER, Membership.Role.MANAGER, Membership.Role.CASHIER]
+
+def payment_authorize(branch, user):
+    if not has_branch_role(user, branch.pk, PAYMENT_ROLES):
+        raise PermissionDenied("Sem permissão financeira.")
+
+def payment_balance(target):
+    orders = target.orders.exclude(production_status=Order.Production.CANCELLED).prefetch_related("items") if isinstance(target, Tab) else [target]
+    total = sum((order_total(o) for o in orders if o.production_status != Order.Production.CANCELLED), Decimal("0.00"))
+    paid = sum((p.amount for p in target.payments.all()), Decimal("0.00"))
+    return {"total": total, "paid": paid, "balance": total - paid}
+
+@transaction.atomic
+def record_payment(*, branch, user, key, method, amount, tab_id=None, order_id=None):
+    payment_authorize(branch, user)
+    if (tab_id is None) == (order_id is None):
+        raise ValidationError("Informe apenas uma comanda ou pedido.")
+    if method not in Payment.Method.values or not isinstance(amount, Decimal) or not amount.is_finite() or not Decimal("0") < amount <= Decimal("9999999999999999.99") or amount != amount.quantize(Decimal("0.01")):
+        raise ValidationError("Pagamento inválido.")
+    Branch.objects.select_for_update().get(pk=branch.pk)
+    existing = Payment.objects.filter(branch=branch, idempotency_key=key).first()
+    if existing:
+        if (existing.tab_id, existing.order_id, existing.method, existing.amount, existing.recorded_by_id) != (tab_id, order_id, method, amount, user.pk):
+            raise ValidationError("Chave de pagamento reutilizada com dados diferentes.")
+        return existing, False
+    if tab_id is not None:
+        target = Tab.objects.select_for_update().filter(branch=branch, pk=tab_id, status=Tab.Status.OPEN).first()
+    else:
+        target = Order.objects.select_for_update().filter(branch=branch, pk=order_id, tab__isnull=True).exclude(production_status=Order.Production.CANCELLED).first()
+    if target is None:
+        raise ValidationError("Comanda ou pedido indisponível para pagamento.")
+    if amount > payment_balance(target)["balance"]:
+        raise ValidationError("Pagamento excede o saldo.")
+    return Payment.objects.create(branch=branch, tab_id=tab_id, order_id=order_id, method=method, amount=amount, idempotency_key=key, recorded_by=user), True
+
+@transaction.atomic
+def close_tab(*, branch, user, tab_id):
+    payment_authorize(branch, user)
+    Branch.objects.select_for_update().get(pk=branch.pk)
+    tab = Tab.objects.select_for_update().filter(branch=branch, pk=tab_id).first()
+    if tab is None:
+        raise ValidationError("Comanda indisponível.")
+    if tab.status == Tab.Status.CLOSED:
+        return tab
+    if tab.status != Tab.Status.OPEN:
+        raise ValidationError("Comanda não está aberta.")
+    if tab.orders.exclude(production_status__in=[Order.Production.COMPLETED, Order.Production.CANCELLED]).exists():
+        raise ValidationError("Existem pedidos não concluídos.")
+    if payment_balance(tab)["balance"] != Decimal("0.00"):
+        raise ValidationError("Comanda com saldo pendente.")
+    tab.status = Tab.Status.CLOSED
+    tab.save(update_fields=["status"])
+    return tab
