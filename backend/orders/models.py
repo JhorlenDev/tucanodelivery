@@ -95,6 +95,7 @@ class Payment(models.Model):
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="payments")
     tab = models.ForeignKey(Tab, on_delete=models.PROTECT, null=True, blank=True, related_name="payments")
     order = models.ForeignKey(Order, on_delete=models.PROTECT, null=True, blank=True, related_name="payments")
+    cash_session = models.ForeignKey("CashSession", on_delete=models.PROTECT, null=True, blank=True, related_name="payments")
     method = models.CharField(max_length=12, choices=Method.choices)
     amount = models.DecimalField(max_digits=18, decimal_places=2)
     idempotency_key = models.UUIDField()
