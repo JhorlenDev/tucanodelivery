@@ -110,3 +110,18 @@ class ProductionStatus(BranchMixin, generics.GenericAPIView):
             order.production_status = target
             order.save(update_fields=["production_status"])
         return Response(self.get_serializer(order).data)
+
+class OrderComplete(BranchMixin, generics.GenericAPIView):
+    serializer_class = OrderSerializer
+
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        self.require_roles(SELL_ROLES)
+        order = get_object_or_404(Order.objects.select_for_update(), branch=self.branch, pk=kwargs["pk"])
+        if order.production_status == Order.Production.COMPLETED:
+            return Response(self.get_serializer(order).data)
+        if order.production_status != Order.Production.READY:
+            raise ValidationError("Somente pedidos prontos podem ser concluídos.")
+        order.production_status = Order.Production.COMPLETED
+        order.save(update_fields=["production_status"])
+        return Response(self.get_serializer(order).data)
