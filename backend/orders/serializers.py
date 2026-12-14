@@ -40,10 +40,20 @@ class ItemSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     items = ItemSerializer(many=True, read_only=True)
     total = serializers.SerializerMethodField()
+    company_name = serializers.CharField(source="branch.company.name", read_only=True)
+    branch_name = serializers.CharField(source="branch.name", read_only=True)
+    table_name = serializers.SerializerMethodField()
+    account_label = serializers.SerializerMethodField()
 
     def get_total(self, obj):
         return str(order_total(obj))
 
+    def get_table_name(self, obj):
+        return obj.tab.table.name if obj.tab_id and obj.tab.table_id else None
+
+    def get_account_label(self, obj):
+        return obj.tab.label if obj.tab_id else None
+
     class Meta:
         model = Order
-        fields = ("id", "tab", "channel", "modality", "production_status", "created_at", "items", "total")
+        fields = ("id", "tab", "channel", "modality", "production_status", "created_at", "items", "total", "company_name", "branch_name", "table_name", "account_label")

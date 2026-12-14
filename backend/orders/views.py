@@ -59,7 +59,7 @@ class OrderList(BranchMixin, generics.ListCreateAPIView):
     serializer_class = OrderSerializer
     def get_queryset(self):
         self.require_roles(SELL_ROLES)
-        return Order.objects.filter(branch=self.branch).prefetch_related("items").order_by("-created_at", "pk")
+        return Order.objects.filter(branch=self.branch).select_related("branch__company", "tab__table").prefetch_related("items").order_by("-created_at", "pk")
 
     def create(self, request, *args, **kwargs):
         self.require_roles(SELL_ROLES)
@@ -75,7 +75,7 @@ class OrderDetail(BranchMixin, generics.RetrieveAPIView):
     serializer_class = OrderSerializer
     def get_queryset(self):
         self.require_roles(SELL_ROLES)
-        return Order.objects.filter(branch=self.branch).prefetch_related("items")
+        return Order.objects.filter(branch=self.branch).select_related("branch__company", "tab__table").prefetch_related("items")
 
 # Production queue is independent of payment and sales permissions.
 PRODUCTION_ROLES = [Membership.Role.OWNER, Membership.Role.MANAGER, Membership.Role.KITCHEN]
@@ -88,7 +88,7 @@ class ProductionQueue(BranchMixin, generics.ListAPIView):
         return Order.objects.filter(
             branch=self.branch,
             production_status__in=[Order.Production.PENDING, Order.Production.PREPARING, Order.Production.READY],
-        ).prefetch_related("items").order_by("created_at", "pk")
+        ).select_related("branch__company", "tab__table").prefetch_related("items").order_by("created_at", "pk")
 
 class ProductionStatus(BranchMixin, generics.GenericAPIView):
     serializer_class = OrderSerializer
