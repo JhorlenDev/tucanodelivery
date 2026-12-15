@@ -4,7 +4,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 from tenants.models import Company, Branch, Membership
 from catalog.models import Category, Product, OptionGroup, ProductOption
-from .models import Order, ServiceTable
+from .models import Order, ServiceTable, Tab
 
 class OrderApiTests(TestCase):
     def setUp(self):
@@ -43,6 +43,37 @@ class OrderApiTests(TestCase):
         self.payload["items"][0]["quantity"]="3"
         self.assertEqual(self.client.post(self.base+"orders/",self.payload,format="json").status_code,400)
 
+    def test_number_is_sequential_and_retry_reuses_it(self):
+        first = self.client.post(self.base + "orders/", self.payload, format="json")
+        retry = self.client.post(self.base + "orders/", self.payload, format="json")
+        self.payload["key"] = str(uuid.uuid4())
+        second = self.client.post(self.base + "orders/", self.payload, format="json")
+        self.assertEqual(first.data["number"], 1)
+        self.assertEqual(retry.data["number"], 1)
+        self.assertEqual(second.data["number"], 2)
+
+    def test_order_details_include_creator_time_and_items(self):
+        self.user.first_name = "Ana"
+        self.user.last_name = "Silva"
+        self.user.save()
+        self.payload["items"][0]["note"] = "Sem cebola"
+        created = self.client.post(self.base+"orders/", self.payload, format="json")
+        self.assertEqual(created.status_code, 201, created.data)
+        detail = self.client.get(self.base+"orders/"+created.data["id"]+"/")
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.data["created_by_name"], "Ana Silva")
+        self.assertTrue(detail.data["created_at"])
+        self.assertEqual(detail.data["items"][0]["note"], "Sem cebola")
+        self.assertEqual(detail.data["items"][0]["options_snapshot"][0]["name"], "Extra")
+        listing = self.client.get(self.base+"orders/")
+        self.assertEqual(listing.data["results"][0]["created_by_name"], "Ana Silva")
+
+    def test_order_details_do_not_expose_other_branch(self):
+        foreign_user = get_user_model().objects.create_user(username="foreign_operator")
+        foreign_order = Order.objects.create(branch=self.other, created_by=foreign_user,
+            channel="cashier", modality="takeaway", idempotency_key=uuid.uuid4(), request_hash="0"*64)
+        self.assertEqual(self.client.get(self.base+"orders/"+str(foreign_order.pk)+"/").status_code, 404)
+
     def test_required_option(self):
         self.payload["items"][0]["options"]=[]
         self.assertEqual(self.client.post(self.base+"orders/",self.payload,format="json").status_code,400)
@@ -56,6 +87,47 @@ class OrderApiTests(TestCase):
     def test_foreign_table(self):
         table=ServiceTable.objects.create(branch=self.other,name="1")
         self.assertEqual(self.client.post(self.base+"tabs/",{"table_id":str(table.pk)}).status_code,400)
+
+    def test_order_opens_and_reuses_table_account_idempotently(self):
+        table = ServiceTable.objects.create(branch=self.branch, name="Mesa 1")
+        self.payload.update(modality="table", table_id=str(table.pk))
+        first = self.client.post(self.base+"orders/", self.payload, format="json")
+        retry = self.client.post(self.base+"orders/", self.payload, format="json")
+        self.assertEqual(first.status_code, 201, first.data)
+        self.assertEqual(retry.status_code, 200, retry.data)
+        self.assertEqual(first.data["id"], retry.data["id"])
+        self.payload["key"] = str(uuid.uuid4())
+        second = self.client.post(self.base+"orders/", self.payload, format="json")
+        self.assertEqual(second.status_code, 201, second.data)
+        self.assertEqual(first.data["tab"], second.data["tab"])
+        self.assertEqual(Tab.objects.filter(table=table).count(), 1)
+        self.assertEqual(Order.objects.filter(tab_id=first.data["tab"]).count(), 2)
+
+    def test_table_order_rolls_back_account_for_invalid_item(self):
+        table = ServiceTable.objects.create(branch=self.branch, name="Mesa 1")
+        self.payload.update(modality="table", table_id=str(table.pk))
+        self.payload["items"][0]["product"] = str(self.foreign.pk)
+        self.assertEqual(self.client.post(self.base+"orders/", self.payload, format="json").status_code, 400)
+        self.assertFalse(Tab.objects.filter(table=table).exists())
+
+    def test_table_order_rejects_foreign_table(self):
+        table = ServiceTable.objects.create(branch=self.other, name="Mesa 1")
+        self.payload.update(modality="table", table_id=str(table.pk))
+        self.assertEqual(self.client.post(self.base+"orders/", self.payload, format="json").status_code, 400)
+        self.assertFalse(Tab.objects.filter(table=table).exists())
+
+    def test_multiple_open_accounts_require_explicit_choice(self):
+        table = ServiceTable.objects.create(branch=self.branch, name="Mesa 1")
+        first = Tab.objects.create(branch=self.branch, table=table, opened_by=self.user)
+        Tab.objects.create(branch=self.branch, table=table, opened_by=self.user)
+        self.payload.update(modality="table", table_id=str(table.pk))
+        self.assertEqual(self.client.post(self.base+"orders/", self.payload, format="json").status_code, 400)
+        self.assertEqual(Order.objects.count(), 0)
+        self.payload.pop("table_id")
+        self.payload["tab_id"] = str(first.pk)
+        result = self.client.post(self.base+"orders/", self.payload, format="json")
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(str(result.data["tab"]), str(first.pk))
 
     def test_kitchen_cannot_create(self):
         self.membership.role=Membership.Role.KITCHEN

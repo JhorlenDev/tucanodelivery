@@ -1,0 +1,19 @@
+/* Componentes próprios do monitor da cozinha. */
+.kitchen-column,.kitchen-ticket,.kitchen-modality-filter{contain:layout style}
+body.kitchen-page .kitchen-column[data-state="pending"]{border-top:3px solid #e75c50}
+body.kitchen-page .kitchen-column[data-state="preparing"]{border-top:3px solid #e99435}
+body.kitchen-page .kitchen-column[data-state="ready"]{border-top:3px solid #299b72}
+body.kitchen-page .kitchen-column[data-state="pending"] .kitchen-ticket{background:#fff6f4;border-color:#f3d5d1}
+body.kitchen-page .kitchen-column[data-state="preparing"] .kitchen-ticket{background:#fffaee;border-color:#f2e2bc}
+body.kitchen-page .kitchen-column[data-state="ready"] .kitchen-ticket{background:#f1faf4;border-color:#cfe9d9}
+body.kitchen-page .kitchen-filter,body.kitchen-page .kitchen-modality-filter{align-items:center;gap:7px}
+body.kitchen-page .kitchen-filter-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#e8f0ee;color:#284b45;font-size:10px;font-weight:900;line-height:1}
+body.kitchen-page .kitchen-modality-filter[aria-pressed="true"] .kitchen-filter-count{background:#0b5248;color:#fff}
+body.kitchen-page .kitchen-filter[aria-pressed="true"] .kitchen-filter-count{background:#ffffff2b;color:#fff}
+body.kitchen-page .kitchen-filter[data-state="completed"]:not([aria-pressed="true"]) .kitchen-filter-count{background:#dfeae7;color:var(--ink)}
+body.kitchen-page .kitchen-history-bar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:11px 13px;margin:0 0 10px;border:1px solid #d8e5e2;border-left:4px solid var(--teal);border-radius:11px;background:#fff;box-shadow:0 3px 12px #0b3d3b0a}
+body.kitchen-page .kitchen-history-summary{display:grid;gap:2px}body.kitchen-page .kitchen-history-summary strong{color:var(--ink);font-size:13px}body.kitchen-page .kitchen-history-summary span{color:var(--muted);font-size:10px}
+body.kitchen-page .kitchen-history-bar label{display:flex;align-items:center;gap:9px;color:#536d67;font-size:10px;font-weight:800;white-space:nowrap}
+body.kitchen-page .kitchen-history-bar input{width:145px;min-height:37px;padding:7px 9px;border:1px solid #cbdcd7;border-radius:9px;background:#f8fbfa;color:var(--ink);font:700 11px inherit}
+body.kitchen-page .kitchen-history-bar input:focus{outline:3px solid #0f766e24;border-color:var(--teal)}
+@media(max-width:540px){body.kitchen-page .kitchen-history-bar{align-items:stretch;flex-direction:column;gap:10px}body.kitchen-page .kitchen-history-bar label{justify-content:space-between}body.kitchen-page .kitchen-history-bar input{width:155px}}

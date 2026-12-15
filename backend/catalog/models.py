@@ -1,8 +1,13 @@
 import uuid
+from pathlib import Path
 from decimal import Decimal
 from django.core.validators import MinValueValidator
 from django.db import models
 from tenants.models import Company
+
+def product_image_path(instance, filename):
+    extension = Path(filename).suffix.lower()
+    return f"products/{instance.category.company_id}/{uuid.uuid4()}{extension}"
 
 class Category(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -20,6 +25,7 @@ class Product(models.Model):
     description = models.TextField(blank=True)
     price = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0"))])
     image_url = models.URLField(max_length=500, blank=True)
+    image = models.ImageField(upload_to=product_image_path, blank=True)
     active = models.BooleanField(default=True)
 
     class Meta:

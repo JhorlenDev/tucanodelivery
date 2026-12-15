@@ -32,6 +32,17 @@ class OrderCompletionTests(TestCase):
         self.order.refresh_from_db()
         self.assertEqual(self.order.production_status, Order.Production.COMPLETED)
 
+    def test_completion_records_actor_time_and_recipient_once(self):
+        url = self.base + f"{self.order.pk}/complete/"
+        first = self.client.post(url, {"recipient": "Maria"}, format="json")
+        self.assertEqual(first.status_code, 200)
+        self.assertTrue(first.data["completed_at"])
+        self.assertEqual(first.data["completed_by_name"], "seller")
+        self.assertEqual(first.data["completion_recipient"], "Maria")
+        retry = self.client.post(url, {"recipient": "Outra"}, format="json")
+        self.assertEqual(retry.data["completed_at"], first.data["completed_at"])
+        self.assertEqual(retry.data["completion_recipient"], "Maria")
+
     def test_reject_unready_order(self):
         for state in (Order.Production.PENDING, Order.Production.PREPARING, Order.Production.CANCELLED):
             self.order.production_status = state
@@ -47,3 +58,26 @@ class OrderCompletionTests(TestCase):
         self.membership.role = Membership.Role.KITCHEN
         self.membership.save()
         self.assertEqual(self.complete().status_code, 403)
+
+    def test_delivery_dispatch_is_idempotent_and_requires_ready_delivery(self):
+        self.order.modality = Order.Modality.DELIVERY
+        self.order.save(update_fields=["modality"])
+        url = self.base + f"{self.order.pk}/dispatch/"
+        first = self.client.post(url)
+        self.assertEqual(first.status_code, 200)
+        self.assertIsNotNone(first.data["dispatched_at"])
+        self.assertEqual(self.client.post(url).data["dispatched_at"], first.data["dispatched_at"])
+        self.assertEqual(self.complete().status_code, 200)
+
+    def test_dispatch_rejects_wrong_modality_and_unready(self):
+        url = self.base + f"{self.order.pk}/dispatch/"
+        self.assertEqual(self.client.post(url).status_code, 400)
+        self.order.modality = Order.Modality.DELIVERY
+        self.order.production_status = Order.Production.PREPARING
+        self.order.save(update_fields=["modality", "production_status"])
+        self.assertEqual(self.client.post(url).status_code, 400)
+
+    def test_kitchen_cannot_dispatch(self):
+        self.membership.role = Membership.Role.KITCHEN
+        self.membership.save()
+        self.assertEqual(self.client.post(self.base + f"{self.order.pk}/dispatch/").status_code, 403)

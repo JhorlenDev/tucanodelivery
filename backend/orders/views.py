@@ -1,6 +1,9 @@
+from datetime import timedelta
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, models, transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework import generics, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.pagination import PageNumberPagination
@@ -59,7 +62,7 @@ class OrderList(BranchMixin, generics.ListCreateAPIView):
     serializer_class = OrderSerializer
     def get_queryset(self):
         self.require_roles(SELL_ROLES)
-        return Order.objects.filter(branch=self.branch).select_related("branch__company", "tab__table").prefetch_related("items").order_by("-created_at", "pk")
+        return Order.objects.filter(branch=self.branch).select_related("created_by", "completed_by", "branch__company", "tab__table").prefetch_related("items").order_by("-created_at", "pk")
 
     def create(self, request, *args, **kwargs):
         self.require_roles(SELL_ROLES)
@@ -75,7 +78,7 @@ class OrderDetail(BranchMixin, generics.RetrieveAPIView):
     serializer_class = OrderSerializer
     def get_queryset(self):
         self.require_roles(SELL_ROLES)
-        return Order.objects.filter(branch=self.branch).select_related("branch__company", "tab__table").prefetch_related("items")
+        return Order.objects.filter(branch=self.branch).select_related("created_by", "completed_by", "branch__company", "tab__table").prefetch_related("items")
 
 # Production queue is independent of payment and sales permissions.
 PRODUCTION_ROLES = [Membership.Role.OWNER, Membership.Role.MANAGER, Membership.Role.KITCHEN]
@@ -85,10 +88,23 @@ class ProductionQueue(BranchMixin, generics.ListAPIView):
 
     def get_queryset(self):
         self.require_roles(PRODUCTION_ROLES)
+        if self.request.query_params.get("history") == "1":
+            queryset = Order.objects.filter(branch=self.branch, production_status=Order.Production.COMPLETED)
+            start_value = self.request.query_params.get("completed_from")
+            end_value = self.request.query_params.get("completed_to")
+            if start_value or end_value:
+                if not start_value or not end_value:
+                    raise ValidationError({"date": "Informe o início e o fim do dia."})
+                start, end = parse_datetime(start_value), parse_datetime(end_value)
+                if not start or not end or not timezone.is_aware(start) or not timezone.is_aware(end) or end <= start or end - start > timedelta(days=2):
+                    raise ValidationError({"date": "Período de finalização inválido."})
+                queryset = queryset.filter(completed_at__gte=start, completed_at__lt=end)
+            return queryset.select_related("created_by", "completed_by", "branch__company", "tab__table").prefetch_related("items").order_by(models.F("completed_at").desc(nulls_last=True), "-created_at", "pk")[:100]
         return Order.objects.filter(
             branch=self.branch,
+            dispatched_at__isnull=True,
             production_status__in=[Order.Production.PENDING, Order.Production.PREPARING, Order.Production.READY],
-        ).select_related("branch__company", "tab__table").prefetch_related("items").order_by("created_at", "pk")
+        ).select_related("created_by", "completed_by", "branch__company", "tab__table").prefetch_related("items").order_by("created_at", "pk")
 
 class ProductionStatus(BranchMixin, generics.GenericAPIView):
     serializer_class = OrderSerializer
@@ -108,7 +124,25 @@ class ProductionStatus(BranchMixin, generics.GenericAPIView):
             if transitions.get(order.production_status) != target:
                 raise ValidationError({"production_status": "Transição de preparo inválida."})
             order.production_status = target
-            order.save(update_fields=["production_status"])
+            timestamp_field = "preparation_started_at" if target == Order.Production.PREPARING else "ready_at"
+            setattr(order, timestamp_field, timezone.now())
+            order.save(update_fields=["production_status", timestamp_field])
+        return Response(self.get_serializer(order).data)
+
+class OrderDispatch(BranchMixin, generics.GenericAPIView):
+    serializer_class = OrderSerializer
+
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        self.require_roles(SELL_ROLES)
+        order = get_object_or_404(Order.objects.select_for_update(), branch=self.branch, pk=kwargs["pk"])
+        if order.modality != Order.Modality.DELIVERY:
+            raise ValidationError("Somente pedidos de entrega podem sair para entrega.")
+        if order.production_status != Order.Production.READY:
+            raise ValidationError("O pedido precisa estar pronto para sair para entrega.")
+        if not order.dispatched_at:
+            order.dispatched_at = timezone.now()
+            order.save(update_fields=["dispatched_at"])
         return Response(self.get_serializer(order).data)
 
 class OrderComplete(BranchMixin, generics.GenericAPIView):
@@ -122,6 +156,12 @@ class OrderComplete(BranchMixin, generics.GenericAPIView):
             return Response(self.get_serializer(order).data)
         if order.production_status != Order.Production.READY:
             raise ValidationError("Somente pedidos prontos podem ser concluídos.")
+        recipient = request.data.get("recipient", "")
+        if not isinstance(recipient, str) or len(recipient.strip()) > 120:
+            raise ValidationError({"recipient": "Informe um nome com até 120 caracteres."})
         order.production_status = Order.Production.COMPLETED
-        order.save(update_fields=["production_status"])
+        order.completed_at = timezone.now()
+        order.completed_by = request.user
+        order.completion_recipient = recipient.strip()
+        order.save(update_fields=["production_status", "completed_at", "completed_by", "completion_recipient"])
         return Response(self.get_serializer(order).data)

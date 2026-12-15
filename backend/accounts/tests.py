@@ -5,7 +5,7 @@ from tenants.models import Branch, Company, Membership
 
 class AuthenticationTests(TestCase):
     def test_login_and_me(self):
-        user = get_user_model().objects.create_user(username="operator", password="test-password-123!")
+        user = get_user_model().objects.create_user(username="operator", password="test-password-123!", first_name="Ana")
         branch = Branch.objects.create(company=Company.objects.create(name="Tucano"), name="Centro")
         Membership.objects.create(user=user, branch=branch, role=Membership.Role.KITCHEN)
         client = APIClient()
@@ -14,6 +14,7 @@ class AuthenticationTests(TestCase):
         client.credentials(HTTP_AUTHORIZATION="Bearer " + response.data["access"])
         me = client.get("/api/v1/auth/me/").data
         self.assertEqual(me["username"], "operator")
+        self.assertEqual(me["display_name"], "Ana")
         self.assertEqual(me["memberships"], [{"branch": str(branch.pk), "role": "kitchen"}])
 
     def test_anonymous_denied(self):

@@ -1,7 +1,9 @@
 import uuid
+from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
+from django.utils import timezone
 from tenants.models import Company, Branch, Membership
 from .models import Order
 
@@ -34,10 +36,42 @@ class ProductionApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual([x["id"] for x in response.data["results"]], [str(self.order.pk)])
 
+    def test_history_contains_only_finalized_orders_from_branch(self):
+        completed = self.make_order(self.branch, Order.Production.COMPLETED)
+        self.make_order(self.other, Order.Production.COMPLETED)
+        response = self.client.get(self.base + "?history=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([x["id"] for x in response.data["results"]], [str(completed.pk)])
+
+    def test_history_filters_completion_by_explicit_day_boundaries(self):
+        inside = self.make_order(self.branch, Order.Production.COMPLETED)
+        outside = self.make_order(self.branch, Order.Production.COMPLETED)
+        start = timezone.now().replace(hour=4, minute=0, second=0, microsecond=0)
+        Order.objects.filter(pk=inside.pk).update(completed_at=start + timedelta(hours=2))
+        Order.objects.filter(pk=outside.pk).update(completed_at=start - timedelta(minutes=1))
+
+        response = self.client.get(self.base, {
+            "history": "1",
+            "completed_from": start.isoformat(),
+            "completed_to": (start + timedelta(days=1)).isoformat(),
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["id"] for item in response.data["results"]], [str(inside.pk)])
+
+    def test_history_rejects_incomplete_date_range(self):
+        response = self.client.get(self.base, {"history": "1", "completed_from": timezone.now().isoformat()})
+        self.assertEqual(response.status_code, 400)
+
     def test_valid_transitions_and_retry(self):
-        self.assertEqual(self.change("preparing").status_code, 200)
-        self.assertEqual(self.change("preparing").status_code, 200)
-        self.assertEqual(self.change("ready").status_code, 200)
+        first = self.change("preparing")
+        self.assertEqual(first.status_code, 200)
+        self.assertIsNotNone(first.data["preparation_started_at"])
+        retry = self.change("preparing")
+        self.assertEqual(retry.data["preparation_started_at"], first.data["preparation_started_at"])
+        ready = self.change("ready")
+        self.assertEqual(ready.status_code, 200)
+        self.assertIsNotNone(ready.data["ready_at"])
         self.order.refresh_from_db()
         self.assertEqual(self.order.production_status, Order.Production.READY)
 

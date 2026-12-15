@@ -16,6 +16,7 @@ class MeView(APIView):
         return Response({
             "id": request.user.pk,
             "username": request.user.username,
+            "display_name": request.user.get_full_name().strip() or request.user.get_username(),
             "branches": [str(branch_id) for branch_id in branch_ids],
             "memberships": [
                 {"branch": str(membership.branch_id), "role": membership.role}

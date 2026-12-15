@@ -18,7 +18,22 @@ class CategorySerializer(serializers.ModelSerializer):
 class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
-        fields = ("id", "category", "name", "description", "price", "image_url", "active")
+        fields = ("id", "category", "name", "description", "price", "image_url", "image", "active")
+        extra_kwargs = {"image": {"write_only": True, "required": False}}
+
+    def validate_image(self, value):
+        if value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("A imagem deve ter no máximo 5 MB.")
+        if getattr(value, "content_type", "") not in ("image/jpeg", "image/png", "image/webp"):
+            raise serializers.ValidationError("Use uma imagem JPG, PNG ou WebP.")
+        return value
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.image:
+            request = self.context.get("request")
+            data["image_url"] = request.build_absolute_uri(instance.image.url) if request else instance.image.url
+        return data
 
     def get_fields(self):
         fields = super().get_fields()

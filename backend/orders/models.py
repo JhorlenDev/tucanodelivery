@@ -57,6 +57,13 @@ class Order(models.Model):
     tab = models.ForeignKey(Tab, on_delete=models.PROTECT, null=True, blank=True, related_name="orders")
     channel = models.CharField(max_length=20, choices=Channel.choices)
     modality = models.CharField(max_length=20, choices=Modality.choices)
+    number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
+    preparation_started_at = models.DateTimeField(null=True, blank=True)
+    ready_at = models.DateTimeField(null=True, blank=True)
+    dispatched_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    completed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="completed_orders", null=True, blank=True)
+    completion_recipient = models.CharField(max_length=120, blank=True)
     production_status = models.CharField(max_length=20, choices=Production.choices, default=Production.PENDING)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_orders")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -64,7 +71,7 @@ class Order(models.Model):
     request_hash = models.CharField(max_length=64)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["branch", "idempotency_key"], name="orders_unique_request")]
+        constraints = [models.UniqueConstraint(fields=["branch", "idempotency_key"], name="orders_unique_request"), models.UniqueConstraint(fields=["branch", "number"], name="orders_unique_branch_number")]
         indexes = [models.Index(fields=["branch", "production_status", "created_at"], name="orders_production_queue")]
 
 class OrderItem(models.Model):

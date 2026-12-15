@@ -1,0 +1,16 @@
+/* Componentes próprios do fluxo de atendimento. */
+.quick-orders,.open-table-card,.orders-help{contain:layout style}
+.orders-help summary{cursor:pointer}
+body.mobile-attendance .quick-orders{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid #d6e7e2;border-radius:12px;background:#eaf5f2;color:var(--ink);font-size:11px;font-weight:700}
+body.mobile-attendance .open-tables{display:flex;gap:8px;overflow-x:auto;padding:2px 0 5px}
+body.mobile-attendance .open-table-card{display:grid;grid-template-columns:auto 1fr;gap:4px 7px;min-width:115px;padding:9px;border:1px solid #dcebe6;border-radius:10px;background:#f5faf8;color:var(--ink);text-align:left}
+body.mobile-attendance .order-status{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:4px 8px;font-size:10px;font-weight:700}
+.order-status-nav{display:flex;align-items:center;gap:6px;margin:14px 0 4px;padding-bottom:5px;overflow-x:auto;scrollbar-width:thin}
+.order-status-tab{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:8px 12px;border:1px solid #dce7e4;border-radius:999px;background:#fff;color:#667a76;font:700 10px/1 inherit;white-space:nowrap;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
+.order-status-tab:hover{border-color:#a9cec5;color:var(--ink)}
+.order-status-tab[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:#fff;box-shadow:0 5px 14px #0b3d3b1c}
+.order-status-count{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#edf4f2;color:var(--ink);font-size:9px}
+.order-status-tab[aria-pressed="true"] .order-status-count{background:#ffffff26;color:#fff}
+body.mobile-attendance .order-filters{grid-template-columns:minmax(0,1fr)}
+body.mobile-attendance .order-filters select{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:480px){.order-status-nav{margin-inline:-2px}.order-status-tab{min-height:36px;padding:7px 10px}}

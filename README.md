@@ -28,16 +28,46 @@ docker compose exec api python manage.py check
 ```
 
 - PDV: http://localhost:8000/pdv/
+- Atendimento: http://localhost:8000/atendimento/
+- Cozinha: http://localhost:8000/cozinha/
+- Caixa: http://localhost:8000/caixa/
+- Gestão: http://localhost:8000/gestao/
 - Saúde da API: http://localhost:8000/api/v1/health/
 
 O arquivo .env.example contém valores exclusivos de desenvolvimento. Não publique o arquivo .env nem utilize suas senhas e chaves de exemplo em produção.
 
 Para autenticar no PDV, é necessário provisionar uma conta com acesso à empresa e à filial, além de cadastrar produtos. A migração do banco, por si só, não cria esses dados operacionais.
 
+### Identificação da equipe
+
+Na estação **Gestão**, um proprietário ou gerente pode cadastrar um funcionário com nome, usuário, senha inicial (mínimo de 10 caracteres) e função para a filial selecionada. Somente o proprietário pode cadastrar gerentes. Use uma credencial individual por pessoa: o pedido fica associado ao usuário autenticado, e seu nome aparece na lista, nos detalhes, na cozinha e no ticket. Quando o usuário não tem nome cadastrado, aparece o nome de usuário.
+
+Em **Gestão → Filial**, o proprietário ou gerente pode informar a cidade e a UF da filial. Essa informação é opcional e aparece junto ao nome do estabelecimento no atendimento.
+
+A tela cria contas novas; a associação de uma conta existente a outras filiais, a edição de funcionários, a troca ou recuperação de senhas e o desligamento de acessos ainda não estão disponíveis nela. Esses processos precisam ser administrados com segurança fora da interface antes de operação real. O nome exibido é o nome atual do usuário, não uma cópia histórica do nome no momento da venda.
+
+Na estação **Caixa**, escolha **Pedidos** para consultar vendas e contas de mesa e registrar valores já recebidos. Operadores de caixa só consultam e movimentam as próprias sessões; gerentes e proprietários podem acessar sessões da filial.
+
+### Acesso pela rede local
+
+Para testar em outros dispositivos da mesma rede, descubra o IP local do computador que executa o Docker e ajuste o `.env`:
+
+```dotenv
+APP_BIND_ADDRESS=0.0.0.0
+DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,IP_LOCAL_DO_COMPUTADOR
+```
+
+Substitua `IP_LOCAL_DO_COMPUTADOR` pelo IP real, recrie a API com `docker compose up -d`, e abra `http://IP_LOCAL_DO_COMPUTADOR:8000/atendimento/` no outro dispositivo. A porta 8000 precisa estar liberada no firewall da rede local. A conexão HTTP não é criptografada; use apenas em rede confiável de testes.
+
 ## Estrutura
 
 - backend/: API Django, modelos, migrações, serviços e testes.
 - frontend/: interface web do PDV.
+  - `app.js`: ponto de entrada mínimo, carregando o runtime.
+  - `modules/runtime.js`: bootstrap mínimo da aplicação.
+  - `modules/station-runtime.js`: comportamento das estações e operações, isolado do bootstrap.
+  - `modules/`: autenticação persistente, cliente API com renovação JWT, domínio de pedidos, ícones, impressão e feedback.
+  - `styles.css` e `styles/`: composição dos estilos base e por estação; `styles/legacy.css` mantém regras legadas isoladas durante a migração.
 - compose.yaml: ambiente local com API e banco PostgreSQL.
 
 ## API
@@ -73,5 +103,5 @@ Consulte a aba Actions do GitHub para verificar os resultados do commit atual. O
 
 ## Situação e publicação
 
-Projeto em desenvolvimento. A validação ponta a ponta no navegador e a configuração de produção ainda precisam ser concluídas. O Docker Compose atual usa o servidor de desenvolvimento do Django e expõe a porta somente no localhost. Para produção, configurar servidor WSGI/ASGI adequado, HTTPS, segredos próprios, DEBUG desativado, hosts permitidos, backups e monitoramento.
+Projeto em desenvolvimento. A validação ponta a ponta no navegador e a configuração de produção ainda precisam ser concluídas. O Docker Compose atual usa o servidor de desenvolvimento do Django e, por padrão, expõe a porta somente no localhost. Para produção, configurar servidor WSGI/ASGI adequado, HTTPS, segredos próprios, DEBUG desativado, hosts permitidos, backups e monitoramento.
 

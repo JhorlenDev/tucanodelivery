@@ -1,0 +1,6 @@
+/* Entry point dos estilos modulares. */
+@import url("./styles/base.css");
+@import url("./styles/atendimento.css");
+@import url("./styles/cozinha.css");
+@import url("./styles/caixa.css");
+@import url("./styles/gestao.css");

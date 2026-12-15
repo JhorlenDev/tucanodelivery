@@ -12,6 +12,7 @@ class Branch(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="branches")
     name = models.CharField(max_length=180)
+    city = models.CharField(max_length=120, blank=True)
     active = models.BooleanField(default=True)
 
     class Meta:

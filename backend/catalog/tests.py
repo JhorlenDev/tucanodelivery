@@ -1,11 +1,19 @@
+from io import BytesIO
+import tempfile
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from django.test import override_settings
+from PIL import Image
 from rest_framework.test import APIClient
 from tenants.models import Company, Branch, Membership
 from .models import Category, Product
 
 class CatalogTests(TestCase):
     def setUp(self):
+        self.media = tempfile.TemporaryDirectory()
+        self.settings_override = override_settings(MEDIA_ROOT=self.media.name)
+        self.settings_override.enable()
         self.user = get_user_model().objects.create_user(username="manager")
         self.a = Company.objects.create(name="A")
         self.b = Company.objects.create(name="B")
@@ -19,10 +27,27 @@ class CatalogTests(TestCase):
         self.client.force_authenticate(self.user)
         self.url = f"/api/v1/catalog/{self.branch.pk}/products/"
 
+    def tearDown(self):
+        self.settings_override.disable()
+        self.media.cleanup()
+        super().tearDown()
+
+    def image_upload(self):
+        content = BytesIO()
+        Image.new("RGB", (32, 32), "#0b3d3b").save(content, format="PNG")
+        return SimpleUploadedFile("produto.png", content.getvalue(), content_type="image/png")
+
     def test_create_and_list(self):
         result = self.client.post(self.url, {"category": str(self.category.pk), "name": "Pastel", "price": "12.50"})
         self.assertEqual(result.status_code, 201)
         self.assertEqual(self.client.get(self.url).data["count"], 1)
+
+    def test_create_with_device_image_returns_media_url(self):
+        result = self.client.post(self.url, {"category": str(self.category.pk), "name": "Com foto", "price": "12.50", "image": self.image_upload()}, format="multipart")
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertIn("/media/products/", result.data["image_url"])
+        product = Product.objects.get(pk=result.data["id"])
+        self.assertTrue(product.image.storage.exists(product.image.name))
 
     def test_foreign_category_rejected(self):
         self.assertEqual(self.client.post(self.url, {"category": str(self.foreign.pk), "name": "Invalid", "price": "10"}).status_code, 400)

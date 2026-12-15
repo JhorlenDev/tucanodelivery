@@ -30,6 +30,7 @@ class OrderInput(serializers.Serializer):
     channel = serializers.ChoiceField(choices=[Order.Channel.CASHIER, Order.Channel.ATTENDANT])
     modality = serializers.ChoiceField(choices=Order.Modality.choices)
     tab_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    table_id = serializers.UUIDField(required=False, allow_null=True, default=None)
     items = ItemInput(many=True, allow_empty=False, max_length=100)
 
 class ItemSerializer(serializers.ModelSerializer):
@@ -44,6 +45,8 @@ class OrderSerializer(serializers.ModelSerializer):
     branch_name = serializers.CharField(source="branch.name", read_only=True)
     table_name = serializers.SerializerMethodField()
     account_label = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
+    completed_by_name = serializers.SerializerMethodField()
 
     def get_total(self, obj):
         return str(order_total(obj))
@@ -54,6 +57,12 @@ class OrderSerializer(serializers.ModelSerializer):
     def get_account_label(self, obj):
         return obj.tab.label if obj.tab_id else None
 
+    def get_created_by_name(self, obj):
+        return obj.created_by.get_full_name().strip() or obj.created_by.get_username()
+
+    def get_completed_by_name(self, obj):
+        return (obj.completed_by.get_full_name().strip() or obj.completed_by.get_username()) if obj.completed_by_id else None
+
     class Meta:
         model = Order
-        fields = ("id", "tab", "channel", "modality", "production_status", "created_at", "items", "total", "company_name", "branch_name", "table_name", "account_label")
+        fields = ("id", "number", "tab", "channel", "modality", "production_status", "created_at", "preparation_started_at", "ready_at", "dispatched_at", "completed_at", "completed_by_name", "completion_recipient", "created_by_name", "items", "total", "company_name", "branch_name", "table_name", "account_label")

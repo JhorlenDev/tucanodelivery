@@ -1,0 +1,11 @@
+/* Fundação visual compartilhada por todas as estações. */
+:root{--focus-ring:0 0 0 3px #0f766e20}
+.icon{vector-effect:non-scaling-stroke}
+button:focus-visible,input:focus-visible,select:focus-visible{box-shadow:var(--focus-ring)}
+.is-hidden{display:none!important}
+*{box-sizing:border-box}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.status-success{background:#dff5e9;color:#146342}
