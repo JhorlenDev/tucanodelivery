@@ -78,3 +78,7 @@ body.station-compact .admin-workspace .admin-dialog form{padding:0;border:0;back
 .admin-icon-action:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .admin-workspace .product-row .admin-row-actions{flex-wrap:nowrap}
 @media(max-width:760px){.admin-workspace .product-row .admin-icon-action{width:44px;min-width:44px;height:44px}}
+
+.admin-toolbar .admin-category-filter{flex:0 1 220px;min-width:0;width:auto;min-height:40px;padding:8px 10px;border:1px solid #d6e2df;border-radius:9px;background:#fff;color:var(--ink);font-size:13px}
+.admin-entity-list > [hidden]{display:none!important}
+@media(max-width:600px){.admin-toolbar:has(.admin-category-filter){display:grid;grid-template-columns:minmax(0,1fr) auto}.admin-toolbar:has(.admin-category-filter) .admin-search{grid-column:1/-1;max-width:none;margin:0}.admin-toolbar .admin-category-filter{width:100%;min-height:44px}}
