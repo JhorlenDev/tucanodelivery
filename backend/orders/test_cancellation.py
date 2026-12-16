@@ -1,7 +1,9 @@
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from tenants.models import Company, Branch, Membership
 from catalog.models import Category, Product
@@ -206,3 +208,44 @@ class PaymentReversalTests(Scenario):
         payment = Payment.objects.create(branch=self.other, order=order, method="pix", amount="10.00",
             idempotency_key=uuid.uuid4(), recorded_by=self.users["cashier"])
         self.assertEqual(self.reverse(payment, "1.00", role="owner").status_code, 404)
+
+
+class KitchenNoticeTests(Scenario):
+    def notices(self, role="kitchen"):
+        return self.clients[role].get(self.base + "production/", {"cancelled": "1"})
+
+    def test_cancellation_is_announced_with_the_stage_it_was_in(self):
+        order = self.order("preparing")
+        order.preparation_started_at = timezone.now()
+        order.save(update_fields=["preparation_started_at"])
+        self.cancel(order, role="manager")
+        result = self.notices()
+        self.assertEqual(result.data["count"], 1)
+        notice = result.data["results"][0]
+        self.assertEqual(notice["id"], str(order.pk))
+        self.assertEqual(notice["cancellation_reason"], "Cliente desistiu")
+        self.assertTrue(notice["preparation_started_at"])
+        self.assertIsNone(notice["ready_at"])
+        self.assertEqual(self.clients["kitchen"].get(self.base + "production/").data["count"], 0)
+
+    def test_notice_expires_and_ignores_what_already_left_the_kitchen(self):
+        old, gone, recent = self.order(), self.order("ready"), self.order()
+        gone.dispatched_at = timezone.now()
+        gone.save(update_fields=["dispatched_at"])
+        for order in (old, gone, recent):
+            self.assertEqual(self.cancel(order, role="manager").status_code, 200)
+        Order.objects.filter(pk=old.pk).update(cancelled_at=timezone.now() - timedelta(minutes=16))
+        self.assertEqual([item["id"] for item in self.notices().data["results"]], [str(recent.pk)])
+
+    def test_notice_respects_branch_and_production_permission(self):
+        foreign = self.order(branch=self.other)
+        Order.objects.filter(pk=foreign.pk).update(production_status="cancelled", cancelled_at=timezone.now())
+        self.assertEqual(self.notices().data["count"], 0)
+        self.assertEqual(self.notices(role="attendant").status_code, 403)
+
+    def test_starting_a_cancelled_order_says_it_was_cancelled(self):
+        order = self.order()
+        self.cancel(order)
+        result = self.clients["kitchen"].patch(self.base + f"production/{order.pk}/", {"production_status": "preparing"}, format="json")
+        self.assertEqual(result.status_code, 400)
+        self.assertIn("cancelado", str(result.data["production_status"]))

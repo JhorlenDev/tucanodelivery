@@ -16,6 +16,8 @@
 - O motivo é obrigatório. O pedido continua no histórico, com quem cancelou e quando.
 - Se houver pagamento, o estorno vem antes. Na comanda, só o valor que passaria a sobrar precisa ser estornado.
 - API: `POST /api/v1/service/<filial>/orders/<pedido>/cancel/` com `reason`.
+- A cozinha é avisada por 15 minutos: faixa no topo e ficha destacada na etapa em que o pedido estava, sem botões de ação. Pedidos que já saíram para entrega não entram no aviso.
+- API do aviso: `GET /api/v1/service/<filial>/production/?cancelled=1`.
 
 ## Estorno
 - Somente gerente ou proprietário. Pode ser parcial, até o valor ainda não estornado.

@@ -17,7 +17,7 @@ import {buildOrderTicket} from "./order-ticket.js";
 import {createPaymentPanels} from "./operations/payments.js";
 const $ = id => document.getElementById(id);
 let access = "", refresh = "", branch = "", branchesInfo = [], categories = [], products = [], groups = [], options = [], tabs = [], tables = [], cart = [], selected = null, pending = null, busy = false;
-let generation = 0, refreshPromise = null, identity = null, kitchenTimer = null, kitchenFilter = "pending", kitchenModalityFilter = "";
+let generation = 0, refreshPromise = null, identity = null, kitchenTimer = null, kitchenFilter = "pending", kitchenModalityFilter = "", kitchenPolling = false, opsSequence = 0;
 const todayValue=()=>{const now=new Date();return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;};
 let kitchenCompletionDate=todayValue();
 const authStorageKey="tucano.pdv.auth";
@@ -65,7 +65,11 @@ async function loadBranch() {
     products=ps.filter(x=>x.active&&ids.has(x.category)); groups=gs.filter(x=>x.active); options=os.filter(x=>x.active); tabs=ts.filter(x=>x.status==="open");tables=tableList.filter(x=>x.active);
     selectItems($("category"),active,"Todas",x=>x.name); selectItems($("tab"),tabs,"Sem comanda",x=>x.label||x.id.slice(0,8)); renderProducts();
     if(station.mode) await showOps(station.mode);updateTableChoices();
-    clearInterval(kitchenTimer);if(station.mode==="kitchen")kitchenTimer=setInterval(()=>{if(!busy&&!opBusy&&!$("operations").classList.contains("kitchen-refreshing")&&branch&&opMode==="kitchen"&&document.visibilityState==="visible"&&!document.querySelector("dialog[open]")&&!ops.contains(document.activeElement))showOps("kitchen").catch(e=>opsMsg.textContent=e.message);},5000);
+    clearInterval(kitchenTimer);if(station.mode==="kitchen")kitchenTimer=setInterval(()=>{
+      // Um botão tocado continua focado e não pode parar a fila: só pausa quem está preenchendo um campo ou navegando pelo teclado.
+      const editing=ops.contains(document.activeElement)&&document.activeElement.matches("input,select,textarea,:focus-visible");
+      if(!editing&&!kitchenPolling&&!busy&&!opBusy&&!$("operations").classList.contains("kitchen-refreshing")&&branch&&opMode==="kitchen"&&document.visibilityState==="visible"&&!document.querySelector("dialog[open]")){kitchenPolling=true;showOps("kitchen").catch(e=>opsMsg.textContent=e.message).finally(()=>{kitchenPolling=false;});}
+    },5000);
   } catch(e){ if(token===generation) msg(e.message); } finally { if(token===generation){busy=false;renderCart();} }
 }
 let catalogRefreshing=false,refreshNoticeTimer=null;
@@ -177,9 +181,17 @@ function printOrder(order){return printOrderBase(order,buildTicket);}
 async function refreshTabs(){tabs=(await all(service("tabs/"))).filter(t=>t.status==="open");const current=$("tab").value;selectItems($("tab"),tabs,"Sem comanda",describe);if(tabs.some(t=>t.id===current))$("tab").value=current;}
 function updateTableChoices(){const select=$("table-choice");if(!select)return;const current=select.value,items=[];for(const table of tables){const accounts=tabs.filter(t=>t.table===table.id);if(accounts.length>1){for(const account of accounts)items.push({id:"account:"+account.id,name:table.name+" • "+(account.label||account.id.slice(0,8))});}else items.push({id:"table:"+table.id,name:table.name+(accounts.length?" • conta aberta":" • nova conta")});}selectItems(select,items,"Selecione a mesa",x=>x.name);if(items.some(x=>x.id===current))select.value=current;}
 function kitchenHistorySuffix(){const [year,month,day]=kitchenCompletionDate.split("-").map(Number),start=new Date(year,month-1,day),end=new Date(year,month-1,day+1),params=new URLSearchParams({history:"1",completed_from:start.toISOString(),completed_to:end.toISOString()});return "?"+params;}
-async function showOps(mode){const requestedBranch=branch,historySuffix=mode==="kitchen"?kitchenHistorySuffix():"",productionSuffix=mode==="kitchen"&&kitchenFilter==="completed"?historySuffix:"",kitchenQueue=mode==="kitchen"?await all(service("production/"+productionSuffix)):null;if(mode==="kitchen"&&requestedBranch!==branch)return;opMode=mode;document.querySelectorAll("#ops-nav button").forEach(button=>button.classList.toggle("active",button.dataset.mode===mode));ops.replaceChildren();const path=service;const heading=node("h2",({orders:"Pedidos e contas",kitchen:"Cozinha",cash:"Caixa",admin:"Catálogo e terminais"})[mode]);if(!(stationKey==="cozinha"&&mode==="kitchen"))ops.append(heading);
+async function showOps(mode){
+ const requestedBranch=branch,sequence=++opsSequence;let kitchen=null;
+ if(mode==="kitchen"){
+  // Busca tudo antes de desenhar, para duas atualizações simultâneas não duplicarem o quadro.
+  const [active,completed,cancelled]=await Promise.all([kitchenFilter==="completed"?null:all(service("production/")),all(service("production/"+kitchenHistorySuffix())),all(service("production/?cancelled=1"))]);
+  if(requestedBranch!==branch||sequence!==opsSequence)return;
+  kitchen={queue:active||completed,completedToday:completed,cancelled};
+ }
+ opMode=mode;document.querySelectorAll("#ops-nav button").forEach(button=>button.classList.toggle("active",button.dataset.mode===mode));ops.replaceChildren();const path=service;const heading=node("h2",({orders:"Pedidos e contas",kitchen:"Cozinha",cash:"Caixa",admin:"Catálogo e terminais"})[mode]);if(!(stationKey==="cozinha"&&mode==="kitchen"))ops.append(heading);
  if(mode==="orders")await renderOrdersOperations({all,service,ops,action,execute,paymentPanel,showOrderDetails,refreshTabs,updateTableChoices,getBranch:()=>branch,getMode:()=>opMode,isBusy:()=>busy||opBusy,stationKey,setTables:value=>{tables=value;},getTables:()=>tables,getTabs:()=>tabs,rolesFor});
- if(mode==="kitchen")await renderKitchenOperations({queue:kitchenQueue,ops,opsMsg,action,api,all,historyUrl:service("production/"+historySuffix),service,buildTicket,showOps,rolesFor,branch,getFilter:()=>kitchenFilter,setFilter:value=>{kitchenFilter=value;},getModalityFilter:()=>kitchenModalityFilter,setModalityFilter:value=>{kitchenModalityFilter=value;},getCompletionDate:()=>kitchenCompletionDate,setCompletionDate:value=>{kitchenCompletionDate=value;}});
+ if(mode==="kitchen")await renderKitchenOperations({...kitchen,ops,opsMsg,action,api,service,buildTicket,showOps,rolesFor,branch,getFilter:()=>kitchenFilter,setFilter:value=>{kitchenFilter=value;},getModalityFilter:()=>kitchenModalityFilter,setModalityFilter:value=>{kitchenModalityFilter=value;},getCompletionDate:()=>kitchenCompletionDate,setCompletionDate:value=>{kitchenCompletionDate=value;}});
  if(mode==="cash")await renderCashOperations({all,api,service,ops,action,form,showOps,cashPanel});
  if(mode==="admin")await renderAdminOperations({all,api,service,catalog,branch,branchesInfo,rolesFor,ops,opsMsg,action,form,renderStoreContext,showOps,showProductEditor});
 }

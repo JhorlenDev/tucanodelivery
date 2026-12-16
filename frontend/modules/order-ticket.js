@@ -34,8 +34,9 @@ export function buildOrderTicket(order) {
   }
 
   if (order.production_status === "cancelled") {
-    const cancellation = node("div", "", "completion-details");
+    const cancellation = node("div", "", "cancellation-details");
     cancellation.append(node("strong", "PEDIDO CANCELADO"), node("span", `Motivo: ${order.cancellation_reason || "não registrado"}`));
+    if (order.cancelled_by_name && order.cancelled_at) cancellation.append(node("span", `Por ${order.cancelled_by_name} em ${orderDate(order.cancelled_at)}`));
     ticket.append(cancellation);
   }
 
@@ -44,8 +45,10 @@ export function buildOrderTicket(order) {
     if (order.preparation_started_at) {
       const elapsed = node("span", "", "production-elapsed");
       elapsed.dataset.start = order.preparation_started_at;
-      if (order.ready_at) elapsed.dataset.end = order.ready_at;
-      elapsed.textContent = `Preparo: ${elapsedTime(order.preparation_started_at, order.ready_at)}`;
+      // O cronômetro também para quando o pedido é cancelado.
+      const end = order.ready_at || order.cancelled_at;
+      if (end) elapsed.dataset.end = end;
+      elapsed.textContent = `Preparo: ${elapsedTime(order.preparation_started_at, end)}`;
       timing.append(node("span", `Início: ${orderDate(order.preparation_started_at)}`), elapsed);
     }
     if (order.ready_at) timing.append(node("span", `Pronto: ${orderDate(order.ready_at)}`));

@@ -82,12 +82,20 @@ class OrderDetail(BranchMixin, generics.RetrieveAPIView):
 
 # Production queue is independent of payment and sales permissions.
 PRODUCTION_ROLES = [Membership.Role.OWNER, Membership.Role.MANAGER, Membership.Role.KITCHEN]
+# Tempo em que um pedido cancelado continua avisando na cozinha.
+CANCELLED_NOTICE = timedelta(minutes=15)
 
 class ProductionQueue(BranchMixin, generics.ListAPIView):
     serializer_class = OrderSerializer
 
     def get_queryset(self):
         self.require_roles(PRODUCTION_ROLES)
+        if self.request.query_params.get("cancelled") == "1":
+            # O que já saiu para entrega não está mais com a cozinha.
+            return Order.objects.filter(
+                branch=self.branch, production_status=Order.Production.CANCELLED,
+                dispatched_at__isnull=True, cancelled_at__gte=timezone.now() - CANCELLED_NOTICE,
+            ).select_related("created_by", "completed_by", "cancelled_by", "branch__company", "tab__table").prefetch_related("items").order_by("-cancelled_at", "pk")
         if self.request.query_params.get("history") == "1":
             queryset = Order.objects.filter(branch=self.branch, production_status=Order.Production.COMPLETED)
             start_value = self.request.query_params.get("completed_from")
@@ -120,6 +128,8 @@ class ProductionStatus(BranchMixin, generics.GenericAPIView):
         }
         if not isinstance(target, str) or target not in (Order.Production.PREPARING, Order.Production.READY):
             raise ValidationError({"production_status": "Estado de preparo inválido."})
+        if order.production_status == Order.Production.CANCELLED:
+            raise ValidationError({"production_status": "Este pedido foi cancelado. Não preparar."})
         if target != order.production_status:
             if transitions.get(order.production_status) != target:
                 raise ValidationError({"production_status": "Transição de preparo inválida."})
@@ -154,6 +164,8 @@ class OrderComplete(BranchMixin, generics.GenericAPIView):
         order = get_object_or_404(Order.objects.select_for_update(), branch=self.branch, pk=kwargs["pk"])
         if order.production_status == Order.Production.COMPLETED:
             return Response(self.get_serializer(order).data)
+        if order.production_status == Order.Production.CANCELLED:
+            raise ValidationError("Este pedido foi cancelado.")
         if order.production_status != Order.Production.READY:
             raise ValidationError("Somente pedidos prontos podem ser concluídos.")
         recipient = request.data.get("recipient", "")

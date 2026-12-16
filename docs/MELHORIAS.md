@@ -12,6 +12,7 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 | --- | --- | --- |
 | 16/12/2026 | Correções de uso e segurança | Commit `fix: harden login and cash payments, readable errors and quantities` no branch `fix/correcoes-pequenas`, ainda não enviado ao GitHub |
 | 16/12/2026 | Cancelamento de pedido e estorno | Commit `feat: cancel orders and reverse payments` no mesmo branch, ainda não enviado ao GitHub |
+| 16/12/2026 | Aviso de cancelamento na cozinha | Commit `feat: warn the kitchen about cancelled orders` no mesmo branch, ainda não enviado ao GitHub |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -105,10 +106,35 @@ docker compose up -d --build
 docker compose exec api python manage.py migrate
 ```
 
+## 16/12/2026 — Aviso de cancelamento na cozinha
+
+Antes, um pedido cancelado simplesmente sumia da fila, e a cozinha podia continuar preparando.
+
+### O que mudou
+
+- Faixa vermelha no topo da tela: **Pedido cancelado: não preparar**, com número, mesa, etapa em que estava e itens. Aparece com qualquer filtro selecionado.
+- A ficha continua na etapa em que estava, destacada, com itens riscados, motivo, quem cancelou e sem botões de ação. O cronômetro de preparo para.
+- O aviso dura 15 minutos (`CANCELLED_NOTICE` em `backend/orders/views.py`). Pedidos que já saíram para entrega não aparecem.
+- Tentar iniciar o preparo de um pedido recém-cancelado agora responde que ele foi cancelado.
+
+### Correção feita junto
+
+A atualização automática da cozinha **parava** depois de um clique num botão de filtro, porque o botão ficava focado. Foi reproduzido antes da correção: um pedido novo não apareceu em 12 segundos. Agora só pausa enquanto se preenche um campo ou se navega pelo teclado. As buscas também passaram a ser feitas antes de desenhar a tela, para duas atualizações simultâneas não duplicarem o quadro.
+
+### Verificação
+
+- 114 testes automatizados passando (4 novos).
+- Roteiro automatizado no Firefox em `/cozinha/`, em tela de computador e de celular: pedido novo e cancelamento aparecem sozinhos depois de um clique num filtro.
+- A pausa para quem navega pelo teclado foi testada apenas simulando o foco, porque o navegador sem tela não o reproduz.
+
+### Para atualizar
+
+`docker compose up -d --build`. Não há migração de banco.
+
 ## Pendências observadas
 
-- A cozinha não recebe aviso de cancelamento: o pedido apenas some da fila na próxima atualização, mesmo que já esteja em preparo.
-- Pelo código (não testado), a atualização automática da cozinha fica pausada enquanto um botão da tela está em foco, o que pode atrasar o sumiço do pedido cancelado.
+- O aviso de cancelamento é só visual, sem som.
+- A atualização automática existe apenas em `/cozinha/`; a aba Cozinha de `/pdv/` precisa do botão Atualizar.
 - Em `/pdv/`, os filtros da cozinha aparecem sem estilo (o CSS só vale em `/cozinha/`).
 - A tela de Pedidos baixa o histórico inteiro a cada 15 segundos.
 - A Gestão não cadastra adicionais (só pela API).

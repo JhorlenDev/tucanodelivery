@@ -1,14 +1,29 @@
-import {orderNumber} from "../domain.js";
+import {formatQuantity, orderNumber} from "../domain.js";
 import {withIcon} from "../ui.js";
 import {node} from "../dom.js";
 import {printTicket} from "../printing.js";
 import {showActionSuccess} from "../feedback.js";
 
 const stages = [["pending", "Aguardando"], ["preparing", "Em preparo"], ["ready", "Prontos"], ["completed", "Finalizados"]];
+// Etapa em que o pedido estava quando foi cancelado.
+const stageOf = order => order.ready_at ? "ready" : order.preparation_started_at ? "preparing" : "pending";
+const stageText = {pending: "aguardando preparo", preparing: "em preparo", ready: "pronto"};
+
+// Fica acima dos filtros para aparecer qualquer que seja a etapa ou o tipo selecionado.
+function cancelledNotice(cancelled) {
+  const notice = node("section", "", "kitchen-cancelled");
+  notice.setAttribute("aria-label", "Pedidos cancelados");
+  notice.append(node("strong", cancelled.length === 1 ? "Pedido cancelado: não preparar" : "Pedidos cancelados: não preparar"));
+  for (const order of cancelled) {
+    const items = order.items.map(item => `${formatQuantity(item.quantity)} × ${item.product_name}`).join(", ");
+    notice.append(node("p", [`#${orderNumber(order)}`, order.table_name, `estava ${stageText[stageOf(order)]}`, items].filter(Boolean).join(" • ")));
+  }
+  return notice;
+}
 
 export async function renderKitchenOperations(context) {
-  const {queue, ops, opsMsg, action, api, all, historyUrl, service, buildTicket, showOps, rolesFor, branch, getFilter, setFilter, getModalityFilter, setModalityFilter, getCompletionDate, setCompletionDate} = context;
-  const completedToday = getFilter() === "completed" ? queue : await all(historyUrl);
+  const {queue, completedToday, cancelled, ops, opsMsg, action, api, service, buildTicket, showOps, rolesFor, branch, getFilter, setFilter, getModalityFilter, setModalityFilter, getCompletionDate, setCompletionDate} = context;
+  if (cancelled.length) ops.append(cancelledNotice(cancelled));
   if (getFilter() === "completed") {
     const historyBar = node("div", "", "kitchen-history-bar");
     const historySummary = node("div", "", "kitchen-history-summary");
@@ -97,7 +112,15 @@ export async function renderKitchenOperations(context) {
     column.classList.toggle("kitchen-history-view", getFilter() === "completed");
     head.append(node("h3", title), node("span", String(orders.length)));
     column.append(head);
-    if (!orders.length) column.append(node("p", "Nenhum pedido nesta etapa.", "station-empty"));
+    const stopped = getFilter() === "completed" ? [] : cancelled.filter(order => stageOf(order) === state);
+    if (!orders.length && !stopped.length) column.append(node("p", "Nenhum pedido nesta etapa.", "station-empty"));
+    // Sem botões de ação: a ficha só permanece para avisar quem estava com ela.
+    for (const order of stopped) {
+      const ticket = buildTicket(order);
+      ticket.classList.add("is-cancelled");
+      ticket.dataset.modality = order.modality;
+      column.append(ticket);
+    }
     for (const order of orders) {
       const ticket = buildTicket(order);
       const buttons = node("div", "", "ticket-actions");
@@ -136,16 +159,18 @@ export async function renderKitchenOperations(context) {
     modalityFilters.querySelectorAll("button[data-modality]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.modality === modality)));
     for (const column of board.querySelectorAll(".kitchen-column")) {
       const tickets = [...column.querySelectorAll(".kitchen-ticket")];
-      let shown = 0;
+      let shown = 0, visible = 0;
       for (const ticket of tickets) {
         ticket.hidden = !!modality && ticket.dataset.modality !== modality;
-        if (!ticket.hidden) shown++;
+        if (ticket.hidden) continue;
+        visible++;
+        if (!ticket.classList.contains("is-cancelled")) shown++;
       }
       column.querySelector(".kitchen-column-head span").textContent = String(shown);
       let empty = column.querySelector(".station-empty");
       if (!empty) { empty = node("p", "", "station-empty"); column.append(empty); }
       empty.textContent = modality ? "Nenhum pedido deste tipo nesta etapa." : "Nenhum pedido nesta etapa.";
-      empty.hidden = shown > 0;
+      empty.hidden = visible > 0;
       const stage = filters.querySelector(`button[data-state="${column.dataset.state}"]`);
       if (stage) {
         stage.querySelector(".kitchen-filter-label").textContent = ({pending: "Aguardando", preparing: "Em preparo", ready: "Prontos"})[column.dataset.state];
