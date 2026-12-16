@@ -12,13 +12,14 @@ body.station-compact .ops-body:has(.admin-workspace)>h2{display:none}
 .admin-hero-side{display:flex;align-items:center;gap:10px}
 .admin-logout{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 10px;border:1px solid #d5e1de;border-radius:9px;background:#fff;color:#536a65;font-size:12px;font-weight:700;white-space:nowrap}
 .admin-logout .icon{width:15px;height:15px}
-.admin-tabs{display:flex;align-items:center;gap:6px;margin:0 0 12px;padding:4px 0;overflow-x:auto;scrollbar-width:thin}
-.admin-tabs .admin-tab{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;width:auto;min-height:40px;padding:8px 14px;border:1px solid #dfe8e6;border-radius:10px;background:#fff;color:var(--ink);font-size:13px;font-weight:700;white-space:nowrap}
+.admin-tabs{display:flex;align-items:center;gap:2px;margin:0 0 14px;padding:0;overflow-x:auto;scrollbar-width:thin;border-bottom:1px solid #dce7e4;background:#fff}
+.admin-tabs .admin-tab{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;width:auto;min-height:43px;padding:9px 15px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#6a7c79;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:none}
 .admin-tab .icon{width:16px;height:16px}
-.admin-tabs .admin-tab:hover{border-color:#b8cecb;background:#f4faf8}
-.admin-tabs .admin-tab[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.admin-tabs .admin-tab:hover{color:var(--ink);background:#f8faf9}
+.admin-tabs .admin-tab[aria-selected="true"]{background:transparent;border-bottom-color:var(--coral);color:var(--ink)}
+.admin-tabs .admin-tab:focus-visible{outline:2px solid var(--teal);outline-offset:-3px}
 .admin-tab-count{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#e8f2ef;color:var(--ink);font-size:11px}
-.admin-tabs .admin-tab[aria-selected="true"] .admin-tab-count{background:#ffffff26;color:#fff}
+.admin-tabs .admin-tab[aria-selected="true"] .admin-tab-count{background:#e8f2ef;color:var(--ink)}
 .admin-workspace{min-height:0;padding:0}
 .admin-workspace .admin-tab-panel[hidden]{display:none!important}
 .admin-workspace .admin-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start}
@@ -61,7 +62,7 @@ body.station-compact .admin-workspace .admin-card form .btn{grid-column:1/-1;jus
 body.station-compact .admin-workspace .admin-dialog form{padding:0;border:0;background:#fff}
 @media(max-width:760px){
  .admin-hero{align-items:stretch;padding:12px}.admin-hero-side{align-items:center;flex-wrap:wrap}.admin-hero .station-hero-stats{display:flex;overflow-x:auto}.admin-hero .station-hero-stat{flex:0 0 auto}.admin-logout{width:auto}
- .admin-tabs .admin-tab{min-height:44px;padding:8px 11px;font-size:12px}
+ .admin-tabs .admin-tab{min-height:44px;padding:8px 12px;font-size:11px}
  body.station-compact .admin-workspace .admin-card{padding:12px}
  body.station-compact .admin-workspace .admin-card form{grid-template-columns:minmax(0,1fr)}
  .admin-toolbar{gap:6px}.admin-workspace .admin-search{min-width:0}
