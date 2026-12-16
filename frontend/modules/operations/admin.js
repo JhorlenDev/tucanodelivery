@@ -2,11 +2,12 @@ import {money} from "../domain.js";
 import {node} from "../dom.js";
 import {field, pick} from "../station-helpers.js";
 import {showActionSuccess} from "../feedback.js";
+import {renderTeamList} from "./team.js";
 
 let activeAdminTab = "catalog";
 
 export async function renderAdminOperations(context) {
-  const {all, api, service, catalog, branch, branchesInfo, rolesFor, ops, opsMsg, action, form, renderStoreContext, showOps, showProductEditor, showProductOptions} = context;
+  const {all, api, service, catalog, branch, branchesInfo, rolesFor, ops, opsMsg, action, form, renderStoreContext, showOps, showProductEditor, showProductOptions, onSelfChange} = context;
   const [categories, products, optionGroups, membersList] = await Promise.all([
     all(catalog("categories/")),
     all(catalog("products/")),
@@ -196,15 +197,9 @@ export async function renderAdminOperations(context) {
     showActionSuccess("Funcionário cadastrado", "Acesso criado");
     await showOps("admin");
   }));
-  const roleNames = {owner: "Proprietário", manager: "Gerente", attendant: "Atendimento", kitchen: "Cozinha", cashier: "Caixa", courier: "Entregador"};
-  const members = node("div", "", "admin-entity-list member-list");
-  for (const member of membersList) {
-    const line = node("div", "", "admin-entity-row member-row");
-    const info = node("div", "", "station-row-info");
-    info.append(node("strong", member.name), node("small", `Usuário: ${member.username}`));
-    line.append(info, node("span", `${roleNames[member.role] || member.role}${member.active ? "" : " • inativo"}`, "team-role"));
-    members.append(line);
-  }
-  team.append(members);
+  team.append(renderTeamList({
+    members: membersList, api, branch, action, form, onSelfChange,
+    roleOptions, reload: () => showOps("admin"),
+  }));
   activateTab(activeAdminTab);
 }

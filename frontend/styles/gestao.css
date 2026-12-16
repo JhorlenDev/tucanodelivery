@@ -84,3 +84,15 @@ body.station-compact .admin-workspace .admin-card form{display:grid;grid-templat
  #ops-body .options-screen .option-group-form{grid-template-columns:repeat(2,minmax(0,1fr))}
  #ops-body .options-screen .option-group-form label:first-child,#ops-body .options-screen .option-group-form .btn{grid-column:1/-1}
 }
+
+/* Equipe: três botões por pessoa pedem linhas mais largas. */
+.admin-workspace .member-list{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.admin-entity-row.member-row{flex-wrap:wrap}
+.member-row .station-row-info{flex:1 1 140px}
+.member-row .admin-row-actions{width:100%;justify-content:flex-end;padding-left:0;margin:0}
+.member-row.is-archived .station-row-info,.member-row.is-archived .team-role{opacity:.55}
+#ops-body .member-list form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0;padding:12px;border:1px solid #cfe0db;border-radius:11px;background:#f7f9f8}
+#ops-body .member-list form input,#ops-body .member-list form select{width:100%;min-height:42px;margin-top:5px}
+#ops-body .member-list form .btn{grid-column:auto;min-height:42px}
+.inline-edit-title{font-size:12px;color:var(--ink)}
+@media (max-width:850px){.admin-workspace .member-list{grid-template-columns:minmax(0,1fr)}}

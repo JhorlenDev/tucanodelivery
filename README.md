@@ -45,7 +45,9 @@ Na estação **Gestão**, um proprietário ou gerente pode cadastrar um funcion�
 
 Em **Gestão → Filial**, o proprietário ou gerente pode informar a cidade e a UF da filial. Essa informação é opcional e aparece junto ao nome do estabelecimento no atendimento.
 
-A tela cria contas novas; a associação de uma conta existente a outras filiais, a edição de funcionários, a troca ou recuperação de senhas e o desligamento de acessos ainda não estão disponíveis nela. Esses processos precisam ser administrados com segurança fora da interface antes de operação real. O nome exibido é o nome atual do usuário, não uma cópia histórica do nome no momento da venda.
+Na mesma tela é possível mudar o nome e a função, trocar a senha e desativar ou reativar o acesso à filial. O proprietário administra gerentes e funcionários; o gerente, apenas funcionários; ninguém altera um proprietário nem desativa a si mesmo. Quem também tem acesso a uma filial que você não administra não pode ter nome ou senha alterados por você. Desativar vale na hora. Após uma troca de senha, as sessões abertas da pessoa terminam em até 10 minutos.
+
+A associação de uma conta existente a outras filiais e a recuperação de senha pela própria pessoa ainda não estão disponíveis. O nome exibido é o nome atual do usuário, não uma cópia histórica do nome no momento da venda.
 
 Na estação **Caixa**, escolha **Pedidos** para consultar vendas e contas de mesa e registrar valores já recebidos. Operadores de caixa só consultam e movimentam as próprias sessões; gerentes e proprietários podem acessar sessões da filial.
 

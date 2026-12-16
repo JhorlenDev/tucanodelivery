@@ -1,6 +1,6 @@
 import {money, choiceRule} from "../domain.js";
 import {node} from "../dom.js";
-import {field} from "../station-helpers.js";
+import {editInPlace, field} from "../station-helpers.js";
 import {showActionSuccess} from "../feedback.js";
 
 // Adicionais de um produto: grupos de escolha (sabores, molhos, extras) e suas opções.
@@ -36,18 +36,6 @@ export async function renderProductOptions(context) {
     return result;
   };
 
-  // Troca a linha (ou o cabeçalho do grupo) pelo formulário de edição, sem sair da tela.
-  function editInPlace(target, fields, run) {
-    const editor = form(fields, "Salvar", run, "check");
-    editor.classList.add("option-edit-form");
-    const cancel = node("button", "Cancelar", "btn");
-    cancel.type = "button";
-    cancel.onclick = () => editor.replaceWith(target);
-    editor.append(cancel);
-    target.replaceWith(editor);
-    fields[0].input.focus();
-  }
-
   function optionRow(option) {
     const line = node("div", "", "admin-entity-row option-row");
     line.classList.toggle("is-archived", !option.active);
@@ -59,8 +47,8 @@ export async function renderProductOptions(context) {
       action("Editar", () => {
         const name = nameField("Nome da opção", option.name);
         const delta = field("Preço adicional", "number", option.price_delta);
-        editInPlace(line, [name, delta], () => save(`options/${option.id}/`, "PATCH",
-          {name: name.input.value, price_delta: delta.input.value}, "Opção atualizada", name.input.value));
+        editInPlace(form, line, [name, delta], () => save(`options/${option.id}/`, "PATCH",
+          {name: name.input.value, price_delta: delta.input.value}, "Opção atualizada", name.input.value)).classList.add("option-edit-form");
       }),
       toggleButton(option, () => save(`options/${option.id}/`, "PATCH", {active: !option.active},
         option.active ? "Opção arquivada" : "Opção reativada", option.name)),
@@ -81,9 +69,9 @@ export async function renderProductOptions(context) {
         const name = nameField("Nome do grupo", group.name);
         const minimum = wholeNumber("Mínimo de escolhas", group.min_choices, 0);
         const maximum = wholeNumber("Máximo de escolhas", group.max_choices, 1);
-        editInPlace(head, [name, minimum, maximum], () => save(`option-groups/${group.id}/`, "PATCH",
+        editInPlace(form, head, [name, minimum, maximum], () => save(`option-groups/${group.id}/`, "PATCH",
           {name: name.input.value, min_choices: Number(minimum.input.value), max_choices: Number(maximum.input.value)},
-          "Grupo atualizado", name.input.value));
+          "Grupo atualizado", name.input.value)).classList.add("option-edit-form");
       }),
       toggleButton(group, async () => {
         if (group.active && !confirm(`Arquivar o grupo ${group.name}? Ele deixará de aparecer na venda; os pedidos antigos não mudam.`)) return;

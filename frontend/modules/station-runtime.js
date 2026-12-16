@@ -219,7 +219,11 @@ async function showOps(mode){
  if(mode==="orders")await renderOrdersOperations({all,api,service,ops,action,execute,paymentPanel,showOrderDetails,refreshTabs,updateTableChoices,getBranch:()=>branch,getMode:()=>opMode,isBusy:()=>busy||opBusy,stationKey,setTables:value=>{tables=value;},getTables:()=>tables,getTabs:()=>tabs,rolesFor});
  if(mode==="kitchen")await renderKitchenOperations({...kitchen,ops,opsMsg,action,api,service,buildTicket,showOps,rolesFor,branch,getFilter:()=>kitchenFilter,setFilter:value=>{kitchenFilter=value;},getModalityFilter:()=>kitchenModalityFilter,setModalityFilter:value=>{kitchenModalityFilter=value;},getCompletionDate:()=>kitchenCompletionDate,setCompletionDate:value=>{kitchenCompletionDate=value;}});
  if(mode==="cash")await renderCashOperations({all,api,service,ops,action,form,showOps,cashPanel});
- if(mode==="admin")await renderAdminOperations({all,api,service,catalog,branch,branchesInfo,rolesFor,ops,opsMsg,action,form,renderStoreContext,showOps,showProductEditor,showProductOptions});
+ if(mode==="admin")await renderAdminOperations({all,api,service,catalog,branch,branchesInfo,rolesFor,ops,opsMsg,action,form,renderStoreContext,showOps,showProductEditor,showProductOptions,onSelfChange:({name,tokens})=>{
+  // Quem troca a própria senha continua conectado com os tokens novos.
+  if(tokens){access=tokens.access;refresh=tokens.refresh;persistAuth();}
+  if(name){identity.display_name=name;$("operator-name").textContent=name;}
+ }});
 }
 if(fullStation){const sale=action("Venda",async()=>{opMode="sale";showView("sale");},"cart");sale.dataset.mode="sale";sale.dataset.roles=sellRoles.join(",");$("ops-nav").append(sale);}
 for(const [id,label,roles] of [["orders","Pedidos","owner,manager,attendant,cashier"],["kitchen","Cozinha","owner,manager,kitchen"],["cash","Caixa","owner,manager,cashier"],["admin","Cadastros","owner,manager"]]){const button=action(label,()=>showOps(id),id);button.dataset.mode=id;button.dataset.roles=roles;$("ops-nav").append(button);}

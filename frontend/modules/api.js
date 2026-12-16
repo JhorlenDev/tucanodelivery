@@ -1,4 +1,4 @@
-const fieldLabels={name:"Nome",username:"Usuário",password:"Senha",price:"Preço",amount:"Valor",quantity:"Quantidade",category:"Categoria",image:"Imagem",image_url:"Link da imagem",city:"Cidade / UF",company_name:"Nome da empresa",reason:"Motivo",opening_amount:"Saldo inicial",counted_amount:"Dinheiro contado",min_choices:"Mínimo",max_choices:"Máximo",price_delta:"Preço adicional"};
+const fieldLabels={name:"Nome",username:"Usuário",password:"Senha",current_password:"Senha atual",role:"Função",price:"Preço",amount:"Valor",quantity:"Quantidade",category:"Categoria",image:"Imagem",image_url:"Link da imagem",city:"Cidade / UF",company_name:"Nome da empresa",reason:"Motivo",opening_amount:"Saldo inicial",counted_amount:"Dinheiro contado",min_choices:"Mínimo",max_choices:"Máximo",price_delta:"Preço adicional"};
 // A API devolve texto em "detail", listas ou um objeto por campo; aqui tudo vira frase.
 export function errorMessage(data){
   const messages=[];
@@ -20,7 +20,9 @@ export function createApiClient({getAccess,getRefresh,setTokens,persistAuth,onRe
     const data=await response.json().catch(()=>({detail:"Resposta inválida do servidor."}));
     if(response.status===401&&getRefresh()&&retry&&!/\/auth\/(token|refresh|logout)\//.test(url.pathname)){
       if(!refreshPromise)refreshPromise=api("/api/v1/auth/refresh/","POST",{refresh:getRefresh()},false).then(token=>{setTokens(token);persistAuth();}).finally(()=>{refreshPromise=null;});
-      await refreshPromise;return api(path,method,body,false);
+      // Acontece quando o dia expira ou a senha é trocada por outra pessoa.
+      await refreshPromise.catch(error=>{if(error.status===401)error.message="Sua sessão terminou. Saia e entre novamente.";throw error;});
+      return api(path,method,body,false);
     }
     if(!response.ok){const error=Error(errorMessage(data));error.status=response.status;throw error;}
     return data;

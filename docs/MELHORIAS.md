@@ -18,6 +18,7 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 | 16/12/2026 | Uma área por vez na tela completa | Commit `feat: show one area at a time on the full station` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Adicionais e observação no carrinho | Commit `feat: show add-ons and notes in the cart` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Troco no pagamento em dinheiro | Commit `feat: calculate change for cash payments` no mesmo branch, ainda não enviado ao GitHub |
+| 16/12/2026 | Gestão da equipe | Commit `feat: edit, reset passwords and disable team members` no mesmo branch, ainda não enviado ao GitHub |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -269,6 +270,43 @@ Antes, o caixa não calculava troco, e digitar o dinheiro entregue pelo cliente 
 
 Recarregar a página.
 
+## 16/12/2026 — Gestão da equipe
+
+Antes, a Gestão só cadastrava. Não havia como corrigir um nome ou função, trocar uma senha esquecida nem bloquear quem saiu da empresa.
+
+### O que mudou
+
+Em **Gestão → Equipe**, cada pessoa ganhou **Editar** (nome e função), **Trocar senha** e **Desativar**/**Reativar**.
+
+| Quem | Pode alterar |
+| --- | --- |
+| Proprietário | Gerentes e funcionários |
+| Gerente | Apenas funcionários |
+| Qualquer um dos dois | O próprio nome e a própria senha (informando a atual) |
+| Ninguém | Outro proprietário, nem a própria função ou o próprio acesso |
+
+- Desativar vale na próxima ação da pessoa. Nada é apagado.
+- Quando alguém tem acesso a uma filial que você não administra, o nome e a senha ficam bloqueados. Sem isso, a gestão de uma empresa poderia trocar a senha e entrar nos dados de outra. A função e o acesso na sua filial continuam editáveis.
+- Trocar a senha encerra as sessões da pessoa em até 10 minutos. Para cortar na hora, desative o acesso.
+- Quando a sessão termina, a tela diz "Sua sessão terminou. Saia e entre novamente." em vez de um erro técnico.
+
+### Para a equipe técnica
+
+- `PATCH /api/v1/branches/<filial>/team/<vínculo>/` (`name`, `role`, `active`).
+- `POST /api/v1/branches/<filial>/team/<vínculo>/password/` (`password` e, para a própria conta, `current_password`, que devolve tokens novos). Limite de 10 chamadas por minuto.
+- A listagem da equipe ganhou `is_self`, `can_edit_account` e `can_manage_access`.
+- Regras em `backend/tenants/team.py`; tela em `frontend/modules/operations/team.js`.
+- Os tokens de renovação são invalidados pela lista de bloqueio do `simplejwt`. O token de acesso em uso expira sozinho.
+
+### Verificação
+
+- 145 testes automatizados passando (16 novos), sobretudo do que não pode ser feito: hierarquia, outra filial, outra empresa, própria conta e sessões.
+- Roteiro automatizado no Firefox com proprietário, gerente e funcionário desativado, em `/gestao/` (computador e celular) e `/pdv/`.
+
+### Para atualizar
+
+`docker compose up -d --build`. Não há migração de banco.
+
 ## Pendências observadas
 
 - O aviso de cancelamento é só visual, sem som.
@@ -277,3 +315,5 @@ Recarregar a página.
 - O histórico de pedidos não tem filtro por data.
 - Os adicionais são por produto: para repetir os mesmos molhos em vários itens, é preciso cadastrar em cada um.
 - Para produção: o ambiente usa o servidor de desenvolvimento do Django, e as imagens enviadas não são servidas com `DEBUG` desligado.
+- Alterações na equipe não ficam registradas (quem desativou ou trocou uma senha, e quando).
+- Quem não é da gestão não troca a própria senha.

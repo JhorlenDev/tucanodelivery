@@ -42,7 +42,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "DEFAULT_THROTTLE_RATES": {"login_account": "10/min", "login_address": "60/min"},
+    "DEFAULT_THROTTLE_RATES": {"login_account": "10/min", "login_address": "60/min", "password_change": "10/min"},
     # Quantidade de proxies confiáveis à frente da API. Com 0, o X-Forwarded-For
     # enviado pelo cliente é ignorado e não serve para escapar do limite de login.
     "NUM_PROXIES": int(os.getenv("DJANGO_NUM_PROXIES", "0")),

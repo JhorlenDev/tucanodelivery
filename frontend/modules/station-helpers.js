@@ -5,3 +5,13 @@ export function row(...children){const el=node("div","","line");el.append(...chi
 export function describe(value){return value.label||value.name||value.id.slice(0,8);}
 export function orderDate(value){const date=new Date(value);return Number.isNaN(date.getTime())?"—":date.toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});}
 export function orderDetailsRow(label,value){const line=node("div","","order-detail-row");line.append(node("span",label),node("strong",value||"—"));return line;}
+// Troca uma linha da lista pelo formulário de edição, sem sair da tela.
+export function editInPlace(form,target,fields,run){
+  const editor=form(fields,"Salvar",run,"check");
+  editor.classList.add("inline-edit-form");
+  const cancel=node("button","Cancelar","btn");cancel.type="button";cancel.onclick=()=>editor.replaceWith(target);
+  editor.append(cancel);
+  target.replaceWith(editor);
+  fields[0].input.focus();
+  return editor;
+}

@@ -27,3 +27,12 @@ class LoginAccountThrottle(SimpleRateThrottle):
         username = str(data.get("username", "")).strip()
         digest = hashlib.sha256(f"{self.get_ident(request)}|{username}".encode()).hexdigest()
         return self.cache_format % {"scope": self.scope, "ident": digest}
+
+
+class PasswordThrottle(SimpleRateThrottle):
+    """Impede adivinhar a senha atual a partir de uma sessão aberta."""
+
+    scope = "password_change"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": request.user.pk}
