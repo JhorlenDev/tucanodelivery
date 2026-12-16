@@ -9,6 +9,7 @@ Sistema web de ponto de venda (PDV) e gestão de pedidos para estabelecimentos d
 - PDV responsivo com carrinho, observações e modalidades de atendimento.
 - Mesas, comandas, pedidos e fila de produção da cozinha.
 - Pagamentos e controle de caixa: abertura, sangria, suprimento, fechamento e conferência.
+- Relatório de vendas do dia para proprietário e gerente: total vendido, recebido por forma de pagamento, produtos mais vendidos, cancelamentos e estornos.
 - Cancelamento de pedidos com motivo e estorno de pagamentos, sem apagar o histórico ([regras](docs/ORDERS.md)).
 
 ## Tecnologias

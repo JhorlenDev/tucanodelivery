@@ -32,3 +32,11 @@ button:disabled{cursor:not-allowed}
 #ops-body .change-line{grid-column:1/-1;flex-basis:100%}
 #ops-body .change-line.is-missing{background:#fdeeec;color:#8d3d34}
 #ops-body .change-notice{margin:0 0 16px}
+/* Relatório de vendas do dia. */
+.report-header{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:4px}
+.report-header .station-row-info{flex:1;min-width:220px}
+.report-header .station-row-info strong{font-size:15px}
+.report-header label{display:grid;gap:5px;font-size:11px;font-weight:700;color:var(--ink)}
+.report-header input{min-height:40px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.report-results>.line{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.report-value{font-size:13px;color:var(--ink);white-space:nowrap}

@@ -26,6 +26,7 @@ export const iconPaths = {
   pickup:'<path d="M5 8h14l-1 13H6L5 8zM9 8V6a3 3 0 0 1 6 0v2"/>',
   takeaway:'<path d="M4 8h16l-1 12H5L4 8zM8 8V6a4 4 0 0 1 8 0v2"/><path d="M9 12h6"/>',
   table:'<path d="M3 10h18M5 10v9M19 10v9M8 10V6h8v4"/>',
+  report:'<path d="M4 20h16M7 16v-5M12 16V5M17 16v-8"/>',
 };
 
 export function icon(name){

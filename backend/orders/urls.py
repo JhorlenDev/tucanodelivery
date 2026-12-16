@@ -1,11 +1,14 @@
 from django.urls import path
 from .views import TableList, TabList, OrderList, OrderDetail, ProductionQueue, ProductionStatus, OrderComplete, OrderDispatch, OrderCancel, OrderSummary
 
+from .reports import SalesReport
+
 from .finance import PaymentList, PaymentReversalCreate, BalanceDetail, TabClose
 
 from .cash_api import TerminalList, SessionList, MovementList, SessionClose, SessionSummary
 
 urlpatterns = [
+    path("<uuid:branch_id>/reports/sales/", SalesReport.as_view()),
     path("<uuid:branch_id>/cash/terminals/", TerminalList.as_view()),
     path("<uuid:branch_id>/cash/sessions/", SessionList.as_view()),
     path("<uuid:branch_id>/cash/sessions/<uuid:pk>/movements/", MovementList.as_view()),

@@ -1,9 +1,8 @@
-import {money} from "../domain.js";
+import {money, paymentMethodLabels as methodNames} from "../domain.js";
 import {node} from "../dom.js";
 import {field, orderDate, pick, row} from "../station-helpers.js";
 import {showActionSuccess} from "../feedback.js";
 
-const methodNames = {cash: "Dinheiro", pix: "Pix", credit: "Crédito", debit: "Débito", other: "Outro"};
 // Contas em centavos, para o troco não sofrer com arredondamento.
 const cents = value => Math.round(Number(value) * 100);
 

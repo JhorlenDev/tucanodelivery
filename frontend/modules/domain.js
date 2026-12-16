@@ -1,6 +1,7 @@
 export const modalityLabels={table:"Mesa",pickup:"Retirada",delivery:"Entrega",takeaway:"Para levar"};
 export const orderStatusLabels={pending:"Aguardando preparo",preparing:"Em preparo",ready:"Pronto",completed:"Entregue",cancelled:"Cancelado"};
 export const channelLabels={cashier:"Caixa",attendant:"Atendimento",kiosk:"Totem",table:"Mesa",web:"Web",whatsapp:"WhatsApp",marketplace:"Marketplace"};
+export const paymentMethodLabels={cash:"Dinheiro",pix:"Pix",credit:"Crédito",debit:"Débito",other:"Outro"};
 export const completionLabels={table:"Entregue à mesa",pickup:"Retirado",takeaway:"Entregue para levar",delivery:"Entregue"};
 export function choiceRule(min,max){if(!min)return "Opcional, até "+max;return min===max?"Obrigatório, escolher "+min:"Obrigatório, de "+min+" a "+max;}
 export const money=n=>Number(n).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});

@@ -128,7 +128,7 @@ export async function renderProductOptions(context) {
       all(catalog("options/")),
     ]);
     onChange(groups, options);
-    const back = action("Voltar para cadastros", () => showOps("admin"));
+    const back = action("Voltar para a gestão", () => showOps("admin"));
     back.classList.add("order-back");
     const screen = node("div", "", "admin-workspace options-screen");
     const intro = node("div", "", "options-intro");

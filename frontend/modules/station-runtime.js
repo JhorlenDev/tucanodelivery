@@ -16,11 +16,14 @@ import {renderKitchenOperations} from "./operations/kitchen.js";
 import {renderProductOptions} from "./operations/product-options.js";
 import {buildOrderTicket} from "./order-ticket.js";
 import {createPaymentPanels} from "./operations/payments.js";
+import {renderReportOperations} from "./operations/report.js";
 const $ = id => document.getElementById(id);
 let access = "", refresh = "", branch = "", branchesInfo = [], categories = [], products = [], groups = [], options = [], tabs = [], tables = [], cart = [], selected = null, pending = null, busy = false;
 let generation = 0, refreshPromise = null, identity = null, kitchenTimer = null, kitchenFilter = "pending", kitchenModalityFilter = "", kitchenPolling = false, opsSequence = 0;
 const todayValue=()=>{const now=new Date();return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;};
 let kitchenCompletionDate=todayValue();
+// Vazio significa "hoje", para o relatório acompanhar a virada do dia.
+let reportDate="";
 const authStorageKey="tucano.pdv.auth";
 const branchStorageKey="tucano.pdv.branch";
 const authStore=createAuthStore(authStorageKey);
@@ -70,7 +73,7 @@ async function loadBranch() {
   if(!branch) return;
   if(!canUseStation(branch)){ $("operations").hidden=true;$("access-note").hidden=false;$("access-note").textContent="Esta credencial não possui acesso a esta estação nesta filial.";return; }
   $("access-note").hidden=true;
-  const activeRoles=rolesFor(branch),sells=activeRoles.some(role=>sellRoles.includes(role));if(!sells)showView("kitchen");document.querySelectorAll("#ops-nav button[data-mode]").forEach(button=>{const allowed=button.dataset.roles.split(",").some(role=>activeRoles.includes(role));const stationModes=stationKey==="caixa"?["cash","orders"]:station.mode?[station.mode]:null;button.hidden=!allowed||(stationModes&&!stationModes.includes(button.dataset.mode));});
+  const activeRoles=rolesFor(branch),sells=activeRoles.some(role=>sellRoles.includes(role));if(!sells)showView("kitchen");document.querySelectorAll("#ops-nav button[data-mode]").forEach(button=>{const allowed=button.dataset.roles.split(",").some(role=>activeRoles.includes(role));const stationModes=stationKey==="caixa"?["cash","orders"]:stationKey==="gestao"?["admin","report"]:station.mode?[station.mode]:null;button.hidden=!allowed||(stationModes&&!stationModes.includes(button.dataset.mode));});
   busy=true; renderCart();
   try {
     const [cats,ps,gs,os,ts,tableList]=await Promise.all(["categories/","products/","option-groups/","options/"].map(x=>all(catalog(x))).concat(all(service("tabs/?status=open")).catch(e=>{if(e.status===403)return [];throw e;}),all(service("tables/"))));
@@ -182,7 +185,7 @@ function stableKey(path,body){const signature=JSON.stringify([branch,path,body])
 async function keyed(path,body){const key=stableKey(path,body);try{const result=await api(service(path),"POST",{...body,key});retryAction=null;return result;}catch(e){if(e.status>=400&&e.status<500&&e.status!==401&&e.status!==408&&e.status!==429)retryAction=null;throw e;}}
 const {paymentPanel,cashPanel}=createPaymentPanels({api,all,service,ops,action,form,keyed,showOps,canReverse:()=>rolesFor(branch).some(role=>["owner","manager"].includes(role))});
 async function showProductEditor(id){
- const product=await api(catalog("products/"+id+"/")),back=action("Voltar para cadastros",()=>showOps("admin"));back.classList.add("order-back");ops.replaceChildren(back,node("h2","Editar produto"),node("p","As alterações valem para novos pedidos; vendas anteriores mantêm os preços registrados.","ops-help"));
+ const product=await api(catalog("products/"+id+"/")),back=action("Voltar para a gestão",()=>showOps("admin"));back.classList.add("order-back");ops.replaceChildren(back,node("h2","Editar produto"),node("p","As alterações valem para novos pedidos; vendas anteriores mantêm os preços registrados.","ops-help"));
  const name=field("Nome do produto","text",product.name),description=field("Descrição ou ingredientes","text",product.description||""),price=field("Preço","number",product.price),availability=pick("Disponibilidade",[{id:"active",name:"Disponível"},{id:"inactive",name:"Indisponível"}]),imageFile=field("Nova imagem do dispositivo","file"),imageUrl=field("Novo link da imagem (opcional)");description.input.required=false;description.input.placeholder="Ex.: queijo, tomate e orégano";availability.input.value=product.active?"active":"inactive";imageFile.input.required=false;imageFile.input.accept="image/jpeg,image/png,image/webp";imageUrl.input.type="url";imageUrl.input.required=false;imageUrl.input.placeholder="https://...";
  ops.append(form([name,description,price,availability,imageFile,imageUrl],"Salvar alterações",async()=>{const values={name:name.input.value,description:description.input.value,price:price.input.value,active:availability.input.value==="active"};if(imageUrl.input.value)values.image_url=imageUrl.input.value;let payload=values;if(imageFile.input.files[0]){payload=new FormData();for(const [key,value] of Object.entries(values))payload.append(key,String(value));payload.append("image",imageFile.input.files[0]);}await api(catalog("products/"+id+"/"),"PATCH",payload);showActionSuccess("Produto atualizado","Alterações salvas");await showOps("admin");}));
 }
@@ -215,10 +218,11 @@ async function showOps(mode){
   if(requestedBranch!==branch||sequence!==opsSequence)return;
   kitchen={queue:active||completed,completedToday:completed,cancelled};
  }
- opMode=mode;document.querySelectorAll("#ops-nav button").forEach(button=>button.classList.toggle("active",button.dataset.mode===mode));ops.replaceChildren();const path=service;const heading=node("h2",({orders:"Pedidos e contas",kitchen:"Cozinha",cash:"Caixa",admin:"Catálogo e terminais"})[mode]);if(!(stationKey==="cozinha"&&mode==="kitchen"))ops.append(heading);
+ opMode=mode;document.querySelectorAll("#ops-nav button").forEach(button=>button.classList.toggle("active",button.dataset.mode===mode));ops.replaceChildren();const path=service;const heading=node("h2",({orders:"Pedidos e contas",kitchen:"Cozinha",cash:"Caixa",report:"Relatório de vendas",admin:"Gestão"})[mode]);if(!(stationKey==="cozinha"&&mode==="kitchen"))ops.append(heading);
  if(mode==="orders")await renderOrdersOperations({all,api,service,ops,action,execute,paymentPanel,showOrderDetails,refreshTabs,updateTableChoices,getBranch:()=>branch,getMode:()=>opMode,isBusy:()=>busy||opBusy,stationKey,setTables:value=>{tables=value;},getTables:()=>tables,getTabs:()=>tabs,rolesFor});
  if(mode==="kitchen")await renderKitchenOperations({...kitchen,ops,opsMsg,action,api,service,buildTicket,showOps,rolesFor,branch,getFilter:()=>kitchenFilter,setFilter:value=>{kitchenFilter=value;},getModalityFilter:()=>kitchenModalityFilter,setModalityFilter:value=>{kitchenModalityFilter=value;},getCompletionDate:()=>kitchenCompletionDate,setCompletionDate:value=>{kitchenCompletionDate=value;}});
  if(mode==="cash")await renderCashOperations({all,api,service,ops,action,form,showOps,cashPanel});
+ if(mode==="report")await renderReportOperations({api,service,ops,opsMsg,today:todayValue,getDay:()=>reportDate||todayValue(),setDay:value=>{reportDate=value===todayValue()?"":value;}});
  if(mode==="admin")await renderAdminOperations({all,api,service,catalog,branch,branchesInfo,rolesFor,ops,opsMsg,action,form,renderStoreContext,showOps,showProductEditor,showProductOptions,onSelfChange:({name,tokens})=>{
   // Quem troca a própria senha continua conectado com os tokens novos.
   if(tokens){access=tokens.access;refresh=tokens.refresh;persistAuth();}
@@ -226,7 +230,7 @@ async function showOps(mode){
  }});
 }
 if(fullStation){const sale=action("Venda",async()=>{opMode="sale";showView("sale");},"cart");sale.dataset.mode="sale";sale.dataset.roles=sellRoles.join(",");$("ops-nav").append(sale);}
-for(const [id,label,roles] of [["orders","Pedidos","owner,manager,attendant,cashier"],["kitchen","Cozinha","owner,manager,kitchen"],["cash","Caixa","owner,manager,cashier"],["admin","Cadastros","owner,manager"]]){const button=action(label,()=>showOps(id),id);button.dataset.mode=id;button.dataset.roles=roles;$("ops-nav").append(button);}
+for(const [id,label,roles] of [["orders","Pedidos","owner,manager,attendant,cashier"],["kitchen","Cozinha","owner,manager,kitchen"],["cash","Caixa","owner,manager,cashier"],["report","Relatório","owner,manager"],["admin","Gestão","owner,manager"]]){const button=action(label,()=>showOps(id),id);button.dataset.mode=id;button.dataset.roles=roles;$("ops-nav").append(button);}
 if(stationKey!=="cozinha"){refreshButton=action("Atualizar",()=>showOps(opMode),"refresh");$("ops-nav").append(refreshButton);}
 const operatorBadge=node("span","","operator-badge");operatorBadge.id="operator-name";document.querySelector(".top-actions").insertBefore(operatorBadge,$("logout"));
 if(["cozinha","caixa","gestao"].includes(stationKey)){

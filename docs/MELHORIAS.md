@@ -19,6 +19,7 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 | 16/12/2026 | Adicionais e observação no carrinho | Commit `feat: show add-ons and notes in the cart` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Troco no pagamento em dinheiro | Commit `feat: calculate change for cash payments` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Gestão da equipe | Commit `feat: edit, reset passwords and disable team members` no mesmo branch, ainda não enviado ao GitHub |
+| 16/12/2026 | Relatório de vendas do dia | Commit `feat: add daily sales report` no mesmo branch, ainda não enviado ao GitHub |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -307,6 +308,45 @@ Em **Gestão → Equipe**, cada pessoa ganhou **Editar** (nome e função), **Tr
 
 `docker compose up -d --build`. Não há migração de banco.
 
+## 16/12/2026 — Relatório de vendas do dia
+
+Antes, só dava para ver números caixa por caixa. Não havia total do dia, nem a soma por forma de pagamento.
+
+### O que mudou
+
+Novo item **Relatório** no menu de `/pdv/` e de `/gestao/`, só para proprietário e gerente. Abre em hoje, e o campo **Dia** mostra qualquer dia anterior.
+
+| Bloco | O que mostra |
+| --- | --- |
+| Totais | Total vendido, pedidos, ticket médio, recebido líquido, estornado e cancelado |
+| Formas de pagamento | Pix, dinheiro, crédito, débito e outro, já descontados os estornos |
+| Produtos | Os 10 mais vendidos em quantidade, com o valor |
+| Cancelamentos | Pedido, hora, quem cancelou, motivo e valor |
+| Estornos | Forma, hora, quem registrou, motivo e valor |
+
+O menu **Cadastros** passou a se chamar **Gestão**, o mesmo nome do endereço `/gestao/`.
+
+### Como ler os números
+
+- **Vendido** conta os pedidos feitos no dia. **Recebido** conta o dinheiro que entrou no dia. Uma conta paga no dia seguinte aparece em dias diferentes.
+- Pedido cancelado sai do vendido do dia em que foi **feito** e aparece nos cancelamentos do dia em que foi **cancelado**. Cancelar hoje um pedido de ontem reduz o total de ontem.
+- O estorno é descontado no dia em que foi registrado.
+
+### Para a equipe técnica
+
+- `GET /api/v1/service/<filial>/reports/sales/?start=<ISO>&end=<ISO>`, com período de até 31 dias. O navegador envia o começo e o fim do dia no seu fuso.
+- Regras em `backend/orders/reports.py`; tela em `frontend/modules/operations/report.js`.
+- O número de consultas ao banco não cresce com a quantidade de vendas.
+
+### Verificação
+
+- 154 testes automatizados passando (9 novos): contas, datas, limites do período, permissões e isolamento entre empresas.
+- Roteiro automatizado no Firefox em `/pdv/` e `/gestao/`, no computador e no celular, comparando os valores da tela com vendas, pagamentos, um estorno e um cancelamento criados pelo próprio teste.
+
+### Para atualizar
+
+`docker compose up -d --build`. Não há migração de banco.
+
 ## Pendências observadas
 
 - O aviso de cancelamento é só visual, sem som.
@@ -317,3 +357,4 @@ Em **Gestão → Equipe**, cada pessoa ganhou **Editar** (nome e função), **Tr
 - Para produção: o ambiente usa o servidor de desenvolvimento do Django, e as imagens enviadas não são servidas com `DEBUG` desligado.
 - Alterações na equipe não ficam registradas (quem desativou ou trocou uma senha, e quando).
 - Quem não é da gestão não troca a própria senha.
+- O relatório mostra um dia por vez, sem exportar ou imprimir, e não lista o que ainda falta receber.

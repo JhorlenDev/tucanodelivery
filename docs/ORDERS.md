@@ -30,6 +30,12 @@
 - Conta de mesa encerrada não aceita estorno.
 - API: `POST /api/v1/service/<filial>/payments/<pagamento>/reversals/` com `key`, `amount`, `reason` e `cash_session_id` (obrigatório em dinheiro).
 
+## Relatório de vendas
+- Disponível para proprietário e gerente, por dia, no menu **Relatório**.
+- Vendido: pedidos criados no dia que não estão cancelados. Recebido: pagamentos registrados no dia, menos os estornos registrados no dia.
+- Cancelamentos entram pela data do cancelamento. Um pedido cancelado deixa de contar no vendido do dia em que foi criado.
+- API: `GET /api/v1/service/<filial>/reports/sales/?start=<ISO>&end=<ISO>`, com no máximo 31 dias; `end` não entra no período.
+
 ## Lista de pedidos
 - A tela mostra 30 por página, com os pedidos em aberto primeiro. Filtro, busca e contadores são feitos no servidor.
 - `GET /api/v1/service/<filial>/orders/` aceita `status` (`open` ou uma situação), `search`, `ordering=open_first`, `page` e `page_size`. Sem esses parâmetros, o comportamento é o anterior.
