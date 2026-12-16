@@ -4,7 +4,7 @@ from .models import Category, Product
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
-        fields = ("id", "name", "active")
+        fields = ("id", "name", "icon", "active")
 
     def validate_name(self, value):
         company = self.context["view"].branch.company

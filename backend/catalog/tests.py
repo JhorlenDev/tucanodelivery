@@ -42,6 +42,27 @@ class CatalogTests(TestCase):
         self.assertEqual(result.status_code, 201)
         self.assertEqual(self.client.get(self.url).data["count"], 1)
 
+    def test_category_icon_can_be_created_updated_and_removed(self):
+        url = f"/api/v1/catalog/{self.branch.pk}/categories/"
+        created = self.client.post(url, {"name": "Pizzas", "icon": "pizza", "active": True})
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data["icon"], "pizza")
+        updated = self.client.patch(url + str(created.data["id"]) + "/", {"icon": ""})
+        self.assertEqual(updated.status_code, 200, updated.data)
+        self.assertEqual(updated.data["icon"], "")
+
+    def test_category_rejects_unknown_icon(self):
+        url = f"/api/v1/catalog/{self.branch.pk}/categories/"
+        result = self.client.post(url, {"name": "Inválida", "icon": "emoji-pizza", "active": True})
+        self.assertEqual(result.status_code, 400)
+        self.assertIn("icon", result.data)
+
+    def test_existing_category_without_icon_is_preserved(self):
+        url = f"/api/v1/catalog/{self.branch.pk}/categories/{self.category.pk}/"
+        result = self.client.get(url)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.data["icon"], "")
+
     def test_create_with_device_image_returns_media_url(self):
         result = self.client.post(self.url, {"category": str(self.category.pk), "name": "Com foto", "price": "12.50", "image": self.image_upload()}, format="multipart")
         self.assertEqual(result.status_code, 201, result.data)

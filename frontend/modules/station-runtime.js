@@ -15,6 +15,7 @@ import {renderOrdersOperations} from "./operations/orders.js";
 import {renderKitchenOperations} from "./operations/kitchen.js";
 import {buildOrderTicket} from "./order-ticket.js";
 import {createPaymentPanels} from "./operations/payments.js";
+import {categoryIcon} from "./category-icons.js";
 const $ = id => document.getElementById(id);
 let access = "", refresh = "", branch = "", branchesInfo = [], categories = [], products = [], groups = [], options = [], tabs = [], tables = [], cart = [], selected = null, pending = null, busy = false;
 let generation = 0, refreshPromise = null, identity = null, kitchenTimer = null, kitchenFilter = "pending", kitchenModalityFilter = "";
@@ -84,7 +85,7 @@ async function refreshCatalog(manual=false){
 }
 function renderProducts(){
  const q=$("search").value.toLocaleLowerCase("pt-BR"), c=$("category").value;
- const categoryStrip=$("category-strip");if(categoryStrip){categoryStrip.replaceChildren(...[{id:"",name:"Todos"},...categories].map(category=>{const button=node("button",category.name,"category-chip");button.type="button";button.classList.toggle("active",category.id===c);button.setAttribute("aria-pressed",String(category.id===c));button.onclick=()=>{$("category").value=category.id;renderProducts();};return button;}));}
+ const categoryStrip=$("category-strip");if(categoryStrip){categoryStrip.replaceChildren(...[{id:"",name:"Todos",icon:"grid"},...categories].map(category=>{const button=node("button","","category-chip"),glyph=category.id?categoryIcon(category.icon):icon("grid");button.append(glyph||document.createDocumentFragment(),document.createTextNode(category.name));button.type="button";button.classList.toggle("active",category.id===c);button.setAttribute("aria-pressed",String(category.id===c));button.onclick=()=>{$("category").value=category.id;renderProducts();};return button;}));}
  const visible=products.filter(p=>(!c||p.category===c)&&p.name.toLocaleLowerCase("pt-BR").includes(q));
  const sectionTitle=$("menu-section-title");if(sectionTitle)sectionTitle.textContent=c?(categories.find(item=>item.id===c)?.name||"Produtos"):"Cardápio";const sectionCount=$("menu-section-count");if(sectionCount)sectionCount.textContent=visible.length+` ${visible.length===1?"produto":"produtos"}`;
  $("product-count").textContent=visible.length+` ${visible.length===1?"item":"itens"}`;
@@ -151,7 +152,7 @@ const ops = $("ops-body"), opsMsg = $("ops-message");
 let opMode="orders", opBusy=false, retryAction=null;
 function action(label,fn,iconName){const b=node("button",label,"btn");b.type="button";if(/^Voltar/.test(label))withIcon(b,"back");else if(iconName)withIcon(b,iconName);b.onclick=()=>execute(fn);return b;}
 async function execute(fn){if(opBusy||busy||pending||!branch)return;opBusy=true;busy=true;renderCart();opsMsg.textContent="";try{await fn();}catch(e){opsMsg.textContent=e.message;}finally{opBusy=false;busy=false;renderCart();}}
-function form(fields,label,fn){const f=document.createElement("form");for(const x of fields)f.append(x.label);const b=withIcon(node("button",label,"btn btn-primary"),/^Salvar/.test(label)?"check":"plus");f.append(b);f.onsubmit=e=>{e.preventDefault();execute(async()=>{await fn();});};return f;}
+function form(fields,label,fn){const f=document.createElement("form");for(const x of fields)f.append(x.label);const b=withIcon(node("button",label,"btn btn-primary"),/^Salvar/.test(label)?"check":"plus");b.type="submit";f.append(b);f.onsubmit=e=>{e.preventDefault();execute(async()=>{await fn();});};return f;}
 function stableKey(path,body){const signature=JSON.stringify([branch,path,body]);if(retryAction&&retryAction.signature!==signature)throw Error("Existe uma operação não confirmada. Reenvie os mesmos dados antes de iniciar outra.");if(!retryAction)retryAction={signature,key:newRequestKey()};return retryAction.key;}
 async function keyed(path,body){const key=stableKey(path,body);try{const result=await api(service(path),"POST",{...body,key});retryAction=null;return result;}catch(e){if(e.status>=400&&e.status<500&&e.status!==401&&e.status!==408&&e.status!==429)retryAction=null;throw e;}}
 const {paymentPanel,cashPanel}=createPaymentPanels({api,all,service,ops,action,form,keyed,showOps});

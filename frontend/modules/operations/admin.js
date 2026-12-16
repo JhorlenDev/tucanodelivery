@@ -3,6 +3,7 @@ import {node} from "../dom.js";
 import {field, pick} from "../station-helpers.js";
 import {showActionSuccess} from "../feedback.js";
 import {icon, withIcon} from "../ui.js";
+import {categoryIcon, categoryIconPicker} from "../category-icons.js";
 
 let activeAdminTab = "products";
 
@@ -69,7 +70,7 @@ export async function renderAdminOperations(context) {
   };
 
   // Formulários ficam em diálogos, sem consumir a área de listagem.
-  function createDialog(card, fields, label, save) {
+  function createDialog(card, fields, label, save, submitLabel = "Salvar") {
     const dialog = node("dialog", "", "admin-dialog");
     dialog.setAttribute("aria-label", label);
     const heading = node("div", "", "admin-dialog-heading");
@@ -78,11 +79,17 @@ export async function renderAdminOperations(context) {
     close.onclick = () => dialog.close();
     heading.append(node("h3", label), close);
     const error = node("p", "", "admin-dialog-error"); error.setAttribute("role", "alert");
-    const content = form(fields, label, async () => {
+    const content = form(fields, submitLabel, async () => {
       error.textContent = "";
       try { await save(); if (dialog.open) dialog.close(); }
       catch (err) { error.textContent = err.message || "Não foi possível salvar."; }
     });
+    const submit = content.querySelector('button[type="submit"]');
+    submit.replaceChildren(icon("check"), document.createTextNode(submitLabel));
+    const footer = node("div", "", "admin-editor-footer");
+    const back = withIcon(node("button", "Voltar", "btn"), "back");
+    back.type = "button"; back.onclick = () => dialog.close();
+    footer.append(back, submit); content.append(footer);
     dialog.append(heading, error, content);
     const open = withIcon(node("button", label, "btn btn-primary admin-create"), "plus");
     const toolbar = node("div", "", "admin-toolbar");
@@ -154,12 +161,52 @@ export async function renderAdminOperations(context) {
 
   const categoryCard = section("Categorias", "Organize os produtos do cardápio.", panels.categories, true);
   const name = field("Nome da categoria");
-  createDialog(categoryCard, [name], "Nova categoria", async () => {
-    await api(catalog("categories/"), "POST", {name: name.input.value, active: true});
+  const categoryGlyph = categoryIconPicker();
+  createDialog(categoryCard, [name, categoryGlyph], "Nova categoria", async () => {
+    await api(catalog("categories/"), "POST", {name: name.input.value, icon: categoryGlyph.input.value, active: true});
     showActionSuccess("Categoria criada", "Cadastro salvo");
     await showOps("admin");
-  });
-  const categoryList = simpleList(categories, "menu");
+  }, "Salvar categoria");
+  const categoryList = node("div", "", "admin-entity-list admin-simple-list");
+  for (const item of categories) {
+    const row = node("div", "", "admin-entity-row category-row");
+    const visual = node("span", "", "admin-list-icon");
+    visual.append(categoryIcon(item.icon) || icon("menu"));
+    const info = node("div", "", "station-row-info");
+    info.append(node("strong", item.name), node("small", item.active ? "Ativa" : "Inativa"));
+    const edit = withIcon(node("button", "", "btn admin-icon-action"), "edit");
+    edit.type = "button"; edit.title = `Editar ${item.name}`; edit.setAttribute("aria-label", `Editar ${item.name}`);
+    edit.onclick = () => {
+      const editName = field("Nome da categoria", "text", item.name);
+      const editGlyph = categoryIconPicker(item.icon || "");
+      const dialog = node("dialog", "", "admin-dialog");
+      dialog.setAttribute("aria-label", `Editar ${item.name}`);
+      const heading = node("div", "", "admin-dialog-heading");
+      const close = withIcon(node("button", "", "admin-dialog-close"), "close");
+      close.type = "button"; close.setAttribute("aria-label", "Fechar"); close.onclick = () => dialog.close();
+      heading.append(node("h3", "Editar categoria"), close);
+      const error = node("p", "", "admin-dialog-error"); error.setAttribute("role", "alert");
+      const editor = form([editName, editGlyph], "Salvar alterações", async () => {
+        error.textContent = "";
+        try {
+          await api(catalog(`categories/${item.id}/`), "PATCH", {name: editName.input.value, icon: editGlyph.input.value});
+          showActionSuccess("Categoria atualizada", editName.input.value);
+          dialog.close(); await showOps("admin");
+        } catch (err) { error.textContent = err.message || "Não foi possível salvar."; }
+      });
+      const save = editor.querySelector('button[type="submit"]');
+      save.replaceChildren(icon("check"), document.createTextNode("Salvar alterações"));
+      const footer = node("div", "", "admin-editor-footer");
+      const back = withIcon(node("button", "Voltar", "btn"), "back");
+      back.type = "button"; back.onclick = () => dialog.close();
+      footer.append(back, save); editor.append(footer);
+      dialog.append(heading, error, editor);
+      dialog.addEventListener("close", () => dialog.remove(), {once: true});
+      categoryCard.append(dialog); dialog.showModal();
+    };
+    row.append(visual, info, edit); categoryList.append(row);
+  }
+  if (!categories.length) categoryList.append(node("p", "Nenhuma categoria cadastrada.", "admin-summary"));
   attachSearch(categoryCard, categoryList, "Buscar categoria");
   categoryCard.append(categoryList);
 
