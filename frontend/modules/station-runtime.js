@@ -28,6 +28,19 @@ function persistAuth(){authStore.persist(access,refresh);}
 function restoreAuth(){const saved=authStore.restore();if(!saved)return false;access=saved.access;refresh=saved.refresh;return true;}
 const stationKey=location.pathname.split("/").filter(Boolean)[0]||"pdv";
 const station=stations[stationKey]||stations.pdv;
+// Na tela completa (/pdv/) só a área escolhida no menu aparece; a venda é uma delas.
+const fullStation=!station.mode,sellRoles=["owner","manager","attendant","cashier"];
+function showView(view){
+ if(!fullStation)return;
+ const selling=view==="sale";
+ $("sale-tools").hidden=$("sale-area").hidden=!selling;
+ $("operations").hidden=selling;
+ document.querySelector(".workspace-head>div").hidden=!selling;
+ if(refreshButton)refreshButton.hidden=selling;
+ document.body.classList.toggle("kitchen-view",view==="kitchen");
+ document.querySelectorAll("#ops-nav button[data-mode]").forEach(button=>button.classList.toggle("active",button.dataset.mode===view));
+ msg("");
+}
 const msg = text => $("message").textContent = text || "";
 const {api,all}=createApiClient({getAccess:()=>access,getRefresh:()=>refresh,setTokens:token=>{access=token.access;refresh=token.refresh||refresh;},persistAuth});
 const service = suffix => "/api/v1/service/"+branch+"/"+suffix;
@@ -53,11 +66,11 @@ async function loadBranch() {
   const token=++generation; branch=$("branch").value; cart=[]; pending=null; categories=[]; products=[]; groups=[]; options=[]; tabs=[]; tables=[];if(stationKey==="cozinha")kitchenFilter="pending"; renderCart(); renderProducts(); msg("");
   renderStoreContext();
   if(branch)sessionStorage.setItem(branchStorageKey,branch);else sessionStorage.removeItem(branchStorageKey);
-  $( "operations").hidden=!branch; $("ops-body").replaceChildren();
+  $( "operations").hidden=!branch; $("ops-body").replaceChildren(); opMode="sale"; showView("sale");
   if(!branch) return;
   if(!canUseStation(branch)){ $("operations").hidden=true;$("access-note").hidden=false;$("access-note").textContent="Esta credencial não possui acesso a esta estação nesta filial.";return; }
   $("access-note").hidden=true;
-  const activeRoles=rolesFor(branch);document.querySelectorAll("#ops-nav button[data-mode]").forEach(button=>{const allowed=button.dataset.roles.split(",").some(role=>activeRoles.includes(role));const stationModes=stationKey==="caixa"?["cash","orders"]:station.mode?[station.mode]:null;button.hidden=!allowed||(stationModes&&!stationModes.includes(button.dataset.mode));});
+  const activeRoles=rolesFor(branch),sells=activeRoles.some(role=>sellRoles.includes(role));if(!sells)showView("kitchen");document.querySelectorAll("#ops-nav button[data-mode]").forEach(button=>{const allowed=button.dataset.roles.split(",").some(role=>activeRoles.includes(role));const stationModes=stationKey==="caixa"?["cash","orders"]:station.mode?[station.mode]:null;button.hidden=!allowed||(stationModes&&!stationModes.includes(button.dataset.mode));});
   busy=true; renderCart();
   try {
     const [cats,ps,gs,os,ts,tableList]=await Promise.all(["categories/","products/","option-groups/","options/"].map(x=>all(catalog(x))).concat(all(service("tabs/?status=open")).catch(e=>{if(e.status===403)return [];throw e;}),all(service("tables/"))));
@@ -65,7 +78,7 @@ async function loadBranch() {
     const active=cats.filter(x=>x.active); categories=active; const ids=new Set(active.map(x=>x.id));
     products=ps.filter(x=>x.active&&ids.has(x.category)); groups=gs.filter(x=>x.active); options=os.filter(x=>x.active); tabs=ts.filter(x=>x.status==="open");tables=tableList.filter(x=>x.active);
     selectItems($("category"),active,"Todas",x=>x.name); selectItems($("tab"),tabs,"Sem comanda",x=>x.label||x.id.slice(0,8)); renderProducts();
-    if(station.mode) await showOps(station.mode);updateTableChoices();
+    if(station.mode) await showOps(station.mode);else if(!sells) await showOps("kitchen");updateTableChoices();
     clearInterval(kitchenTimer);if(station.mode==="kitchen")kitchenTimer=setInterval(()=>{
       // Um botão tocado continua focado e não pode parar a fila: só pausa quem está preenchendo um campo ou navegando pelo teclado.
       const editing=ops.contains(document.activeElement)&&document.activeElement.matches("input,select,textarea,:focus-visible");
@@ -140,7 +153,7 @@ $("login-form").onsubmit=async e=>{
  try{const credentials=Object.fromEntries(new FormData(form));const token=await api("/api/v1/auth/token/","POST",credentials,false);authenticated=true;access=token.access;refresh=token.refresh;persistAuth();await enterWorkspace();form.reset();hideLoginPassword();}
  catch(error){access=refresh="";persistAuth();if(!authenticated&&(error.status===401||error.status===400))msg("Usuário ou senha incorretos. Confira seus dados e tente novamente.");else if(error instanceof TypeError)msg("Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.");else if(error.status===429)msg("Muitas tentativas. Aguarde um pouco e tente novamente.");else msg("Não foi possível entrar agora. Tente novamente em instantes.");}finally{busy=false;button.disabled=false;button.textContent="Entrar";renderCart();}
 };
-$("logout").onclick=async()=>{if(pending||busy)return;try{if(refresh)await api("/api/v1/auth/logout/","POST",{refresh},false);}catch{}access=refresh=branch="";persistAuth();sessionStorage.removeItem(branchStorageKey);identity=null;clearInterval(kitchenTimer);generation++;cart=[];products=[];groups=[];options=[];tabs=[];renderCart();$("workspace").hidden=true;$("operations").hidden=true;$("ops-body").replaceChildren();$("logout").hidden=true;$("login").hidden=false;if($("menu-trigger")){$("menu-trigger").hidden=true;$("menu-trigger").setAttribute("aria-expanded","false");document.querySelector(".attendance-menu").hidden=true;}msg("");};
+$("logout").onclick=async()=>{if(pending||busy)return;try{if(refresh)await api("/api/v1/auth/logout/","POST",{refresh},false);}catch{}access=refresh=branch="";persistAuth();sessionStorage.removeItem(branchStorageKey);identity=null;opMode="sale";showView("sale");clearInterval(kitchenTimer);generation++;cart=[];products=[];groups=[];options=[];tabs=[];renderCart();$("workspace").hidden=true;$("operations").hidden=true;$("ops-body").replaceChildren();$("logout").hidden=true;$("login").hidden=false;if($("menu-trigger")){$("menu-trigger").hidden=true;$("menu-trigger").setAttribute("aria-expanded","false");document.querySelector(".attendance-menu").hidden=true;}msg("");};
 $("branch").onchange=loadBranch;$("reload").onclick=()=>{if(!pending&&!busy&&(!cart.length||confirm("Limpar o carrinho e atualizar?")))loadBranch();};$("search").oninput=renderProducts;$("category").onchange=renderProducts;
 $("submit").onclick=async()=>{
  if(busy||!cart.length)return; msg("");const cartError=$("cart-error");if(cartError)cartError.textContent="";
@@ -153,9 +166,9 @@ $("submit").onclick=async()=>{
 $("reload").textContent="Atualizar";withIcon($("reload"),"refresh");const searchIcon=icon("search");searchIcon.classList.add("search-icon");document.querySelector(".search-wrap").prepend(searchIcon);configureStation();renderCart();
 
 const ops = $("ops-body"), opsMsg = $("ops-message");
-let opMode="orders", opBusy=false, retryAction=null;
+let opMode="orders", opBusy=false, retryAction=null, refreshButton=null;
 function action(label,fn,iconName){const b=node("button",label,"btn");b.type="button";if(iconName)withIcon(b,iconName);b.onclick=()=>execute(fn);return b;}
-async function execute(fn){if(opBusy||busy||pending||!branch)return;opBusy=true;busy=true;renderCart();opsMsg.textContent="";try{await fn();}catch(e){opsMsg.textContent=e.message;opsMsg.scrollIntoView({block:"nearest"});}finally{opBusy=false;busy=false;renderCart();}}
+async function execute(fn){if(opBusy||busy||pending||!branch)return;opBusy=true;busy=true;renderCart();opsMsg.textContent="";try{await fn();}catch(e){if($("operations").hidden)msg(e.message);else{opsMsg.textContent=e.message;opsMsg.scrollIntoView({block:"nearest"});}}finally{opBusy=false;busy=false;renderCart();}}
 function form(fields,label,fn,iconName="plus"){const f=document.createElement("form");for(const x of fields)f.append(x.label);const b=withIcon(node("button",label,"btn btn-primary"),iconName);f.append(b);f.onsubmit=e=>{e.preventDefault();execute(async()=>{await fn();});};return f;}
 function stableKey(path,body){const signature=JSON.stringify([branch,path,body]);if(retryAction&&retryAction.signature!==signature)throw Error("Existe uma operação não confirmada. Reenvie os mesmos dados antes de iniciar outra.");if(!retryAction)retryAction={signature,key:newRequestKey()};return retryAction.key;}
 async function keyed(path,body){const key=stableKey(path,body);try{const result=await api(service(path),"POST",{...body,key});retryAction=null;return result;}catch(e){if(e.status>=400&&e.status<500&&e.status!==401&&e.status!==408&&e.status!==429)retryAction=null;throw e;}}
@@ -187,6 +200,7 @@ function updateTableChoices(){const select=$("table-choice");if(!select)return;c
 function kitchenHistorySuffix(){const [year,month,day]=kitchenCompletionDate.split("-").map(Number),start=new Date(year,month-1,day),end=new Date(year,month-1,day+1),params=new URLSearchParams({history:"1",completed_from:start.toISOString(),completed_to:end.toISOString()});return "?"+params;}
 async function showOps(mode){
  const requestedBranch=branch,sequence=++opsSequence;let kitchen=null;
+ if(fullStation){if(mode!==opMode)ops.replaceChildren();opMode=mode;showView(mode);}
  if(mode==="kitchen"){
   // Busca tudo antes de desenhar, para duas atualizações simultâneas não duplicarem o quadro.
   const [active,completed,cancelled]=await Promise.all([kitchenFilter==="completed"?null:all(service("production/")),all(service("production/"+kitchenHistorySuffix())),all(service("production/?cancelled=1"))]);
@@ -199,8 +213,9 @@ async function showOps(mode){
  if(mode==="cash")await renderCashOperations({all,api,service,ops,action,form,showOps,cashPanel});
  if(mode==="admin")await renderAdminOperations({all,api,service,catalog,branch,branchesInfo,rolesFor,ops,opsMsg,action,form,renderStoreContext,showOps,showProductEditor,showProductOptions});
 }
+if(fullStation){const sale=action("Venda",async()=>{opMode="sale";showView("sale");},"cart");sale.dataset.mode="sale";sale.dataset.roles=sellRoles.join(",");$("ops-nav").append(sale);}
 for(const [id,label,roles] of [["orders","Pedidos","owner,manager,attendant,cashier"],["kitchen","Cozinha","owner,manager,kitchen"],["cash","Caixa","owner,manager,cashier"],["admin","Cadastros","owner,manager"]]){const button=action(label,()=>showOps(id),id);button.dataset.mode=id;button.dataset.roles=roles;$("ops-nav").append(button);}
-if(stationKey!=="cozinha")$("ops-nav").append(action("Atualizar",()=>showOps(opMode),"refresh"));
+if(stationKey!=="cozinha"){refreshButton=action("Atualizar",()=>showOps(opMode),"refresh");$("ops-nav").append(refreshButton);}
 const operatorBadge=node("span","","operator-badge");operatorBadge.id="operator-name";document.querySelector(".top-actions").insertBefore(operatorBadge,$("logout"));
 if(["cozinha","caixa","gestao"].includes(stationKey)){
  document.body.classList.add("station-page");const topActions=document.querySelector(".top-actions"),branchControl=document.querySelector(".branch-control"),sidebar=document.querySelector(".sidebar");topActions.prepend(branchControl,sidebar);$("logout").replaceChildren(icon("logout"),node("span","Sair"));$("logout").setAttribute("aria-label","Sair");
@@ -212,7 +227,7 @@ if(["caixa","gestao"].includes(stationKey)){
  document.querySelectorAll("#ops-nav button").forEach(button=>button.addEventListener("click",closeMenu));
 }
 if(stationKey==="cozinha"){
- document.body.classList.add("kitchen-page");const kitchenArea=$("operations"),kitchenLoader=node("div","","kitchen-loader"),kitchenStatus=node("p","","kitchen-refresh-status");kitchenLoader.setAttribute("aria-hidden","true");for(let i=0;i<3;i++)kitchenLoader.append(node("span"));kitchenStatus.setAttribute("role","status");kitchenStatus.setAttribute("aria-live","polite");kitchenArea.prepend(kitchenLoader,kitchenStatus);
+ document.body.classList.add("kitchen-page","kitchen-view");const kitchenArea=$("operations"),kitchenLoader=node("div","","kitchen-loader"),kitchenStatus=node("p","","kitchen-refresh-status");kitchenLoader.setAttribute("aria-hidden","true");for(let i=0;i<3;i++)kitchenLoader.append(node("span"));kitchenStatus.setAttribute("role","status");kitchenStatus.setAttribute("aria-live","polite");kitchenArea.prepend(kitchenLoader,kitchenStatus);
  let kitchenRefreshing=false,kitchenNoticeTimer=null;
  const kitchenNotice=(text,error=false)=>{clearTimeout(kitchenNoticeTimer);kitchenStatus.textContent=text;kitchenStatus.classList.toggle("is-error",error);if(text&&error)kitchenNoticeTimer=setTimeout(()=>{kitchenStatus.textContent="";kitchenStatus.classList.remove("is-error");},5000);};
  async function refreshKitchen(){if(kitchenRefreshing||busy||opBusy||!branch||$("workspace").hidden||document.querySelector("dialog[open]"))return;const requestedBranch=branch,started=performance.now();kitchenRefreshing=true;kitchenArea.classList.add("kitchen-refreshing");kitchenArea.setAttribute("aria-busy","true");kitchenNotice("Atualizando pedidos…");try{await showOps("kitchen");const remaining=300-(performance.now()-started);if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));if(requestedBranch===branch)kitchenNotice("");}catch{if(requestedBranch===branch)kitchenNotice("Não foi possível atualizar os pedidos. Confira sua conexão.",true);}finally{kitchenArea.classList.remove("kitchen-refreshing");kitchenArea.removeAttribute("aria-busy");kitchenRefreshing=false;}}

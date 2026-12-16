@@ -12,3 +12,16 @@ button:disabled{cursor:not-allowed}
 #ops-body .order-detail-actions+form{margin-top:12px}
 .order-pager{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:12px}
 .order-pager[hidden]{display:none}
+/* Tela completa fora da venda: sem a saudação, fica só o seletor de filial. */
+.workspace-head:has(>div[hidden]){margin-bottom:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:1101px){.workspace-head>div[hidden]+.branch-control{margin-left:auto}}
+/* Sem isto o menu horizontal alarga a coluna e a página passa da largura da tela. */
+@media (max-width:1100px){
+ #workspace .app-grid{grid-template-columns:minmax(0,1fr)}
+ body:not(.station-page):not(.mobile-attendance) #ops-nav{flex-wrap:wrap}
+}
+/* No celular o menu da tela completa vira uma grade, com todas as áreas à vista. */
+@media (max-width:600px){
+ body:not(.station-page):not(.mobile-attendance) #ops-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ body:not(.station-page):not(.mobile-attendance) #ops-nav button{width:100%;justify-content:center;gap:6px;padding:10px 4px;font-size:12px}
+}

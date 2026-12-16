@@ -15,6 +15,7 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 | 16/12/2026 | Aviso de cancelamento na cozinha | Commit `feat: warn the kitchen about cancelled orders` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Tela de Pedidos mais leve | Commit `perf: paginate and filter the orders screen on the server` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Adicionais pela Gestão | Commit `feat: manage product add-ons on the management screen` no mesmo branch, ainda não enviado ao GitHub |
+| 16/12/2026 | Uma área por vez na tela completa | Commit `feat: show one area at a time on the full station` no mesmo branch, ainda não enviado ao GitHub |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -201,11 +202,36 @@ Antes, grupos e opções (molhos, extras, tamanhos) só podiam ser cadastrados c
 
 `docker compose up -d --build`. Não há migração de banco.
 
+## 16/12/2026 — Uma área por vez na tela completa (`/pdv/`)
+
+Antes, ao clicar em Pedidos, Cozinha, Caixa ou Cadastros, os produtos e o pedido atual continuavam no topo, e a área escolhida aparecia lá embaixo.
+
+### O que mudou
+
+- Só a área escolhida aparece. O menu ganhou o item **Venda** para voltar aos produtos.
+- O carrinho é mantido ao passar por outras áreas.
+- A saudação aparece apenas na Venda. O seletor de filial continua em todas as áreas.
+- Quem vende começa na Venda. Quem é só da cozinha entra direto na Cozinha, sem ver a venda.
+- As telas `/atendimento/`, `/cozinha/`, `/caixa/` e `/gestao/` não mudaram.
+
+### Correções feitas junto
+
+- No celular, o `/pdv/` era mais largo que a tela (257 px num aparelho de 390 px) e cortava o conteúdo à direita. O menu agora mostra todas as áreas em grade.
+- A Cozinha dentro do `/pdv/` aparecia com os filtros sem estilo. Agora é igual à de `/cozinha/`, inclusive a visão por etapa no celular. Os seletores desses componentes passaram de `body.kitchen-page` para `body.kitchen-view`.
+
+### Verificação
+
+- Roteiro automatizado no Firefox com proprietário, atendente e cozinha, em 390, 800 e 1280 px. Todos os roteiros anteriores foram repetidos.
+- Não há mudança no backend.
+
+### Para atualizar
+
+Recarregar a página.
+
 ## Pendências observadas
 
 - O aviso de cancelamento é só visual, sem som.
 - A atualização automática existe apenas em `/cozinha/`; a aba Cozinha de `/pdv/` precisa do botão Atualizar.
-- Em `/pdv/`, os filtros da cozinha aparecem sem estilo (o CSS só vale em `/cozinha/`).
 - A tela de Caixa ainda carrega e lista todas as sessões já fechadas.
 - O histórico de pedidos não tem filtro por data.
 - O carrinho não mostra os adicionais escolhidos antes de registrar o pedido (aparecem depois, nos detalhes e no ticket).
