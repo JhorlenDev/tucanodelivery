@@ -3,7 +3,7 @@ CATEGORY_ICON_IDS = (
     "soup", "utensils", "chef-hat", "beef", "fish", "shrimp", "sausage",
     "cookie", "cake", "ice-cream", "candy", "coffee", "cup", "beer",
     "wine", "bottle", "soda", "juice", "apple", "banana", "cherry",
-    "carrot", "wheat", "flame", "combo",
+    "carrot", "wheat", "flame", "combo", "pastel-halfmoon", "baked-pastry",
+    "coxinha", "empada", "esfiha", "kibbeh", "cheese-bread", "croquette",
+    "fries", "hot-dog", "taco", "bread", "donut", "pancake", "barbecue", "acai",
 )
-
-CATEGORY_ICON_CHOICES = tuple((identifier, identifier) for identifier in CATEGORY_ICON_IDS)

@@ -57,6 +57,12 @@ class CatalogTests(TestCase):
         self.assertEqual(result.status_code, 400)
         self.assertIn("icon", result.data)
 
+    def test_category_accepts_additional_snack_icon(self):
+        url = f"/api/v1/catalog/{self.branch.pk}/categories/"
+        result = self.client.post(url, {"name": "Salgados", "icon": "pastel-halfmoon", "active": True})
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(result.data["icon"], "pastel-halfmoon")
+
     def test_existing_category_without_icon_is_preserved(self):
         url = f"/api/v1/catalog/{self.branch.pk}/categories/{self.category.pk}/"
         result = self.client.get(url)

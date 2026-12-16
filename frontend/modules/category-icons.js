@@ -32,6 +32,22 @@ export const categoryIcons = [
   ["wheat", "Massas", '<path d="M12 21V7M12 10c-4 0-6-2-6-5 4 0 6 2 6 5ZM12 14c4 0 6-2 6-5-4 0-6 2-6 5ZM12 18c-4 0-6-2-6-5"/>'],
   ["flame", "Grelhados", '<path d="M12 22c5 0 8-3 8-8 0-4-3-8-6-11 0 4-2 6-4 8-1-2-1-4-1-6-3 3-5 6-5 10 0 4 3 7 8 7Z"/><path d="M12 22c-2 0-4-2-4-4 0-2 2-4 4-6 0 3 3 4 3 7 0 2-1 3-3 3Z"/>'],
   ["combo", "Combos", '<path d="M3 7h11l-1 14H5L3 7ZM5 11h8M8 7l3-5M16 10h5v11h-7M16 14h5"/>'],
+  ["pastel-halfmoon", "Pastel meia-lua", '<path d="M4 7c7-3 13 1 16 8-5 5-13 5-17 0l1-8Z"/><path d="M5 9c5 0 10 3 13 7M6 13l-2 2M9 14l-2 3M13 16l-1 3"/>'],
+  ["baked-pastry", "Pastel de forno", '<path d="M4 16c2-7 6-11 12-12 4 3 5 8 3 13-5 3-10 3-15-1Z"/><path d="M7 15c3 1 6 1 9-1M8 11l1-1M12 8l1-1"/>'],
+  ["coxinha", "Coxinhas", '<path d="M12 3c1 5 6 7 6 12a6 6 0 0 1-12 0c0-5 5-7 6-12Z"/><path d="M9 18c2 1 4 1 6 0"/>'],
+  ["empada", "Empadas", '<path d="M6 8h12l-1 12H7L6 8ZM5 8c1-3 4-4 7-4s6 1 7 4H5Z"/><path d="M9 12h6"/>'],
+  ["esfiha", "Esfihas", '<path d="m12 4 9 16H3L12 4Z"/><path d="m12 9 4 7H8l4-7Z"/>'],
+  ["kibbeh", "Quibes", '<path d="M12 3c5 3 8 6 8 9s-3 6-8 9c-5-3-8-6-8-9s3-6 8-9Z"/><path d="m8 8 8 8M8 16l8-8"/>'],
+  ["cheese-bread", "Pão de queijo", '<circle cx="12" cy="12" r="8"/><path d="M7 10c2-1 3-3 4-5M10 19c1-3 4-5 8-5M6 14c3 0 5 2 6 5M13 5c0 3 2 5 6 6"/>'],
+  ["croquette", "Croquetes", '<path d="M7 18c-3-3-3-7 0-10l2-2c3-3 7-3 10 0s3 7 0 10l-2 2c-3 3-7 3-10 0Z"/><path d="m9 9 6 6M12 6l6 6M6 12l6 6"/>'],
+  ["fries", "Batata frita", '<path d="M6 9h12l-1 12H7L6 9ZM8 9 7 3M11 9V2M14 9l1-7M17 9l2-6"/>'],
+  ["hot-dog", "Cachorro-quente", '<path d="M5 8c-4 3-2 9 2 10l10-2c4-1 4-7 1-9-2-1-4-1-6 0L5 8Z"/><path d="M6 13c3-3 7-4 12-2"/>'],
+  ["taco", "Tacos", '<path d="M4 18a8 8 0 0 1 16 0H4Z"/><path d="M7 15c1-2 3 0 4-2s3 1 5-1M12 10v3"/>'],
+  ["bread", "Pães", '<path d="M5 8c0-4 5-6 8-3 4-2 8 1 7 5v9H5V8Z"/><path d="m9 8 2 3M14 7l2 3"/>'],
+  ["donut", "Donuts", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M5 9c2-3 4 0 6-2s4 1 7 0"/>'],
+  ["pancake", "Panquecas", '<ellipse cx="12" cy="17" rx="9" ry="4"/><path d="M3 13c0 2 4 4 9 4s9-2 9-4M4 10c0 2 3 4 8 4s8-2 8-4M6 8c0-2 3-3 6-3s6 1 6 3"/>'],
+  ["barbecue", "Churrasco", '<path d="M5 12h14a7 7 0 0 1-14 0ZM8 19l-2 3M16 19l2 3M9 8l6-6M13 9l5-5"/>'],
+  ["acai", "Açaí", '<path d="M5 11h14a7 7 0 0 1-14 0Z"/><circle cx="9" cy="8" r="2"/><circle cx="14" cy="7" r="2"/><circle cx="17" cy="10" r="2"/><path d="M9 21h6"/>'],
 ];
 
 const paths = Object.fromEntries(categoryIcons.map(([id, , path]) => [id, path]));

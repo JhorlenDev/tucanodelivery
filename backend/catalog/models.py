@@ -4,7 +4,6 @@ from decimal import Decimal
 from django.core.validators import MinValueValidator
 from django.db import models
 from tenants.models import Company
-from .icons import CATEGORY_ICON_CHOICES
 
 def product_image_path(instance, filename):
     extension = Path(filename).suffix.lower()
@@ -14,7 +13,7 @@ class Category(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="categories")
     name = models.CharField(max_length=120)
-    icon = models.CharField(max_length=32, choices=CATEGORY_ICON_CHOICES, blank=True, default="")
+    icon = models.CharField(max_length=32, blank=True, default="")
     active = models.BooleanField(default=True)
 
     class Meta:
