@@ -378,7 +378,8 @@ body.mobile-attendance #sale-area.catalog-refreshing .category-strip,body.mobile
 
 /* Categoria sobre a foto; detalhes completos apenas ao abrir o produto. */
 .product-visual{position:relative}
-.product-category{position:absolute;top:6px;left:6px;z-index:1;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:6px;padding:4px 6px;background:rgba(255,255,255,.94);color:var(--ink);font-size:9px;font-weight:800;line-height:1;text-transform:uppercase;letter-spacing:.25px}
+.product-category{position:absolute;top:6px;left:6px;z-index:1;display:inline-flex;align-items:center;gap:4px;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:6px;padding:4px 6px;background:rgba(255,255,255,.94);color:var(--ink);font-size:9px;font-weight:800;line-height:1;text-transform:uppercase;letter-spacing:.25px}
+.product-category .category-icon{width:12px;height:12px;flex:0 0 auto}
 body.mobile-attendance .product{min-height:105px}
 body.mobile-attendance .product-visual{min-height:105px}
 body.mobile-attendance .product-info{padding-top:11px}
