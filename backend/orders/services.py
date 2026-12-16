@@ -27,6 +27,32 @@ def open_tab(*, branch, user, table_id=None, label=""):
             raise ValidationError("Mesa indisponível.")
     return Tab.objects.create(branch=branch, table=table, label=label, opened_by=user)
 
+def apply_point_changes(point, name, active):
+    """Renomeia ou (des)ativa uma mesa ou um terminal. Nada é apagado."""
+    fields = []
+    if name is not None:
+        point.name = name
+        fields.append("name")
+    if active is not None:
+        point.active = active
+        fields.append("active")
+    if fields:
+        point.save(update_fields=fields)
+    return point
+
+@transaction.atomic
+def update_table(*, branch, user, table_id, name=None, active=None):
+    if not has_branch_role(user, branch.pk, [Membership.Role.OWNER, Membership.Role.MANAGER]):
+        raise PermissionDenied("Sem permissão.")
+    # O mesmo bloqueio usado ao abrir conta, para não desativar a mesa no meio de um pedido.
+    Branch.objects.select_for_update().get(pk=branch.pk)
+    table = ServiceTable.objects.select_for_update().filter(branch=branch, pk=table_id).first()
+    if table is None:
+        raise ValidationError("Mesa indisponível.")
+    if active is False and Tab.objects.filter(table=table, status=Tab.Status.OPEN).exists():
+        raise ValidationError("Esta mesa tem conta aberta. Encerre a conta antes de desativar.")
+    return apply_point_changes(table, name, active)
+
 def price_item(branch, data):
     product = Product.objects.filter(pk=data["product"], category__company=branch.company, active=True, category__active=True).first()
     if product is None:

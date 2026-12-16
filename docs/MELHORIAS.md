@@ -21,6 +21,7 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 | 16/12/2026 | Gestão da equipe | Commit `feat: edit, reset passwords and disable team members` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Relatório de vendas do dia | Commit `feat: add daily sales report` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | A receber no relatório | Commit `feat: show outstanding balances on the sales report` no mesmo branch, ainda não enviado ao GitHub |
+| 16/12/2026 | Edição e desativação de mesas e terminais | Commit `feat: edit and disable tables and cash terminals` no mesmo branch, ainda não enviado ao GitHub |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -382,6 +383,41 @@ Cada linha mostra a mesa, a comanda ou o pedido, desde quando está em aberto, q
 
 `docker compose up -d --build`. Não há migração de banco.
 
+## 16/12/2026 — Edição e desativação de mesas e terminais
+
+Em Gestão → Estrutura só era possível criar. Não havia lista, e um nome errado ou uma mesa que deixou de existir ficavam para sempre.
+
+### O que mudou
+
+A aba **Estrutura** agora tem uma lista de mesas e outra de terminais, cada item com **Editar** (nome) e **Desativar**/**Reativar**.
+
+| Regra | Motivo |
+| --- | --- |
+| Mesa com conta aberta não é desativada | A conta sumiria do atendimento |
+| Terminal com caixa aberto não é desativado | Deixaria de aceitar recebimento e estorno |
+| Nada é apagado | Pedidos e sessões antigas continuam íntegros |
+| Só proprietário e gerente alteram | Mesma regra da criação |
+
+- A lista avisa quando há **Conta aberta** ou **Caixa aberto**.
+- Renomear vale também para o histórico: pedidos e sessões antigas passam a mostrar o nome novo.
+- Com todos os terminais desativados, a tela de Caixa explica o que fazer.
+
+### Para a equipe técnica
+
+- `PATCH /api/v1/service/<filial>/tables/<mesa>/` e `.../cash/terminals/<terminal>/`, com `name` e `active`.
+- As listagens ganharam `in_use`.
+- Regras em `update_table` e `update_terminal`, com o mesmo bloqueio de filial usado ao abrir conta ou caixa.
+- Tela em `frontend/modules/operations/service-points.js`.
+
+### Verificação
+
+- 168 testes automatizados passando (9 novos): nome repetido, uso em aberto, permissões, isolamento entre empresas e nada apagado.
+- Roteiro automatizado no Firefox em `/gestao/` (computador e celular) e `/pdv/`, conferindo o que o atendimento e o caixa passam a mostrar.
+
+### Para atualizar
+
+`docker compose up -d --build`. Não há migração de banco.
+
 ## Pendências observadas
 
 - O aviso de cancelamento é só visual, sem som.
@@ -394,4 +430,4 @@ Cada linha mostra a mesa, a comanda ou o pedido, desde quando está em aberto, q
 - Quem não é da gestão não troca a própria senha.
 - O relatório mostra um dia por vez, sem exportar ou imprimir.
 - Para receber uma conta listada no relatório, é preciso ir até Pedidos.
-- Em Gestão → Estrutura, mesas e terminais só podem ser criados: não há lista, edição nem desativação. As categorias também não podem ser renomeadas nem arquivadas.
+- As categorias só podem ser criadas: não podem ser renomeadas nem arquivadas pela tela.

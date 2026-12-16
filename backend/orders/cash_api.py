@@ -1,7 +1,7 @@
 from decimal import Decimal
 from django.core.exceptions import ValidationError as DjangoValidationError, PermissionDenied as DjangoPermissionDenied
 from django.db import transaction, IntegrityError
-from django.db.models import Sum
+from django.db.models import Exists, OuterRef, Sum
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import ValidationError, PermissionDenied
@@ -9,17 +9,22 @@ from rest_framework.response import Response
 from tenants.models import Branch, Membership
 from tenants.access import has_branch_role
 from .models import CashTerminal, CashSession, CashMovement
-from .services import PAYMENT_ROLES
-from .cash_services import open_cash, move_cash, close_cash, cash_expected, authorize_session
+from .serializers import PointUpdate
+from .services import MANAGEMENT_ROLES, PAYMENT_ROLES
+from .cash_services import open_cash, move_cash, close_cash, cash_expected, authorize_session, update_terminal
 from .views import BranchMixin
 
 
 class TerminalSerializer(serializers.ModelSerializer):
     active = serializers.BooleanField(default=True)
+    in_use = serializers.SerializerMethodField()
+
+    def get_in_use(self, terminal):
+        return getattr(terminal, "in_use", False)
 
     class Meta:
         model = CashTerminal
-        fields = ("id", "name", "active")
+        fields = ("id", "name", "active", "in_use")
 
 
 class SessionSerializer(serializers.ModelSerializer):
@@ -83,7 +88,8 @@ class TerminalList(CashMixin, generics.ListCreateAPIView):
     serializer_class = TerminalSerializer
 
     def get_queryset(self):
-        return CashTerminal.objects.filter(branch=self.branch).order_by("name", "pk")
+        open_sessions = CashSession.objects.filter(terminal=OuterRef("pk"), closed_at__isnull=True)
+        return CashTerminal.objects.filter(branch=self.branch).annotate(in_use=Exists(open_sessions)).order_by("name", "pk")
 
     def perform_create(self, serializer):
         self.require_roles([Membership.Role.OWNER, Membership.Role.MANAGER])
@@ -92,6 +98,19 @@ class TerminalList(CashMixin, generics.ListCreateAPIView):
                 serializer.save(branch=self.branch)
         except IntegrityError:
             raise ValidationError("Terminal já cadastrado.")
+
+
+class TerminalDetail(CashMixin, generics.GenericAPIView):
+    def patch(self, request, *args, **kwargs):
+        self.require_roles(MANAGEMENT_ROLES)
+        terminal = get_object_or_404(CashTerminal, branch=self.branch, pk=kwargs["pk"])
+        data = PointUpdate(data=request.data, partial=True)
+        data.is_valid(raise_exception=True)
+        try:
+            terminal = self.service(update_terminal, terminal_id=terminal.pk, **data.validated_data)
+        except IntegrityError:
+            raise ValidationError("Já existe um terminal com esse nome.")
+        return Response(TerminalSerializer(terminal).data)
 
 
 class SessionList(CashMixin, generics.ListCreateAPIView):

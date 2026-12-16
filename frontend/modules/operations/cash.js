@@ -58,8 +58,8 @@ export async function renderCashOperations(context) {
         await showOps("cash");
       }),
     );
-  } else if (!terminals.length) {
-    ops.append(node("p", "Nenhum terminal cadastrado. Peça à gestão para cadastrar um terminal.", "station-empty"));
+  } else if (!terminals.some(terminal => terminal.active)) {
+    ops.append(node("p", "Nenhum terminal ativo. Peça à gestão para cadastrar ou reativar um terminal.", "station-empty"));
   }
 
   if (closed.length) {

@@ -37,6 +37,11 @@
 - A receber: saldo atual das contas, separado entre pedidos do dia e anteriores. Na comanda, o pagamento quita primeiro os pedidos mais antigos.
 - API: `GET /api/v1/service/<filial>/reports/sales/?start=<ISO>&end=<ISO>`, com no máximo 31 dias; `end` não entra no período.
 
+## Mesas e terminais
+- Proprietário e gerente renomeiam, desativam e reativam em **Gestão → Estrutura**. Não há exclusão.
+- Mesa com conta aberta e terminal com caixa aberto não podem ser desativados.
+- API: `PATCH /api/v1/service/<filial>/tables/<mesa>/` e `PATCH /api/v1/service/<filial>/cash/terminals/<terminal>/`, com `name` e `active`.
+
 ## Lista de pedidos
 - A tela mostra 30 por página, com os pedidos em aberto primeiro. Filtro, busca e contadores são feitos no servidor.
 - `GET /api/v1/service/<filial>/orders/` aceita `status` (`open` ou uma situação), `search`, `ordering=open_first`, `page` e `page_size`. Sem esses parâmetros, o comportamento é o anterior.

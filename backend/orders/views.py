@@ -11,8 +11,8 @@ from rest_framework.response import Response
 from tenants.access import accessible_branches, has_branch_role
 from tenants.models import Membership
 from .models import ServiceTable, Tab, Order
-from .serializers import TableSerializer, OpenTabSerializer, TabSerializer, OrderInput, OrderSerializer, CancelInput
-from .services import open_tab, create_order, cancel_order, SELL_ROLES
+from .serializers import TableSerializer, PointUpdate, OpenTabSerializer, TabSerializer, OrderInput, OrderSerializer, CancelInput
+from .services import open_tab, create_order, cancel_order, update_table, MANAGEMENT_ROLES, SELL_ROLES
 from .search import search_orders
 
 # Pedidos que ainda dependem de alguma ação.
@@ -36,7 +36,8 @@ class BranchMixin:
 class TableList(BranchMixin, generics.ListCreateAPIView):
     serializer_class = TableSerializer
     def get_queryset(self):
-        return ServiceTable.objects.filter(branch=self.branch).order_by("name", "pk")
+        open_tabs = Tab.objects.filter(table=models.OuterRef("pk"), status=Tab.Status.OPEN)
+        return ServiceTable.objects.filter(branch=self.branch).annotate(in_use=models.Exists(open_tabs)).order_by("name", "pk")
 
     def perform_create(self, serializer):
         self.require_roles([Membership.Role.OWNER, Membership.Role.MANAGER])
@@ -45,6 +46,20 @@ class TableList(BranchMixin, generics.ListCreateAPIView):
                 serializer.save(branch=self.branch)
         except IntegrityError:
             raise ValidationError("Mesa já cadastrada.")
+
+class TableDetail(BranchMixin, generics.GenericAPIView):
+    def patch(self, request, *args, **kwargs):
+        self.require_roles(MANAGEMENT_ROLES)
+        table = get_object_or_404(ServiceTable, branch=self.branch, pk=kwargs["pk"])
+        data = PointUpdate(data=request.data, partial=True)
+        data.is_valid(raise_exception=True)
+        try:
+            table = update_table(branch=self.branch, user=request.user, table_id=table.pk, **data.validated_data)
+        except IntegrityError:
+            raise ValidationError("Já existe uma mesa com esse nome.")
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages)
+        return Response(TableSerializer(table).data)
 
 class TabList(BranchMixin, generics.ListCreateAPIView):
     serializer_class = TabSerializer

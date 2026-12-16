@@ -3,16 +3,19 @@ import {node} from "../dom.js";
 import {field, pick} from "../station-helpers.js";
 import {showActionSuccess} from "../feedback.js";
 import {renderTeamList} from "./team.js";
+import {pointKinds, renderServicePoints} from "./service-points.js";
 
 let activeAdminTab = "catalog";
 
 export async function renderAdminOperations(context) {
   const {all, api, service, catalog, branch, branchesInfo, rolesFor, ops, opsMsg, action, form, renderStoreContext, showOps, showProductEditor, showProductOptions, onSelfChange} = context;
-  const [categories, products, optionGroups, membersList] = await Promise.all([
+  const [categories, products, optionGroups, membersList, tables, terminals] = await Promise.all([
     all(catalog("categories/")),
     all(catalog("products/")),
     all(catalog("option-groups/")),
     all(`/api/v1/branches/${branch}/team/`),
+    all(service(pointKinds.table.path)),
+    all(service(pointKinds.terminal.path)),
   ]);
   const currentBranch = branchesInfo.find(item => item.id === branch);
   const hero = node("section", "", "station-hero admin-hero");
@@ -163,21 +166,14 @@ export async function renderAdminOperations(context) {
   }
   productCard.append(productsList);
 
-  const structure = section("Mesas e terminais", "Prepare os pontos de atendimento da filial.", panels.structure, true);
-  const terminal = field("Nome do terminal");
-  const table = field("Nome da mesa");
-  structure.append(
-    form([terminal], "Criar terminal", async () => {
-      await api(service("cash/terminals/"), "POST", {name: terminal.input.value});
-      showActionSuccess("Terminal cadastrado", "Cadastro salvo");
-      await showOps("admin");
-    }),
-    form([table], "Criar mesa", async () => {
-      await api(service("tables/"), "POST", {name: table.input.value});
-      showActionSuccess("Mesa cadastrada", "Cadastro salvo");
-      await showOps("admin");
-    }),
-  );
+  for (const [kind, title, description, points] of [
+    ["table", "Mesas", "Mesa desativada sai do atendimento e continua nos pedidos antigos.", tables],
+    ["terminal", "Terminais de caixa", "Terminal desativado não abre caixa, e o histórico é mantido.", terminals],
+  ]) {
+    const card = section(title, description, panels.structure);
+    card.classList.add("point-card");
+    card.append(...renderServicePoints({kind, points, api, service, action, form, reload: () => showOps("admin")}));
+  }
 
   const team = section("Equipe", "Cada funcionário usa seu próprio acesso. O nome aparece nos pedidos registrados.", panels.team, true);
   const employeeName = field("Nome completo");

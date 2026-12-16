@@ -5,10 +5,20 @@ from .services import order_total
 
 class TableSerializer(serializers.ModelSerializer):
     active = serializers.BooleanField(default=True)
+    in_use = serializers.SerializerMethodField()
+
+    def get_in_use(self, table):
+        return getattr(table, "in_use", False)
 
     class Meta:
         model = ServiceTable
-        fields = ("id", "name", "active")
+        fields = ("id", "name", "active", "in_use")
+
+class PointUpdate(serializers.Serializer):
+    """Alteração parcial de mesa ou terminal."""
+
+    name = serializers.CharField(max_length=80, required=False)
+    active = serializers.BooleanField(required=False)
 
 class OpenTabSerializer(serializers.Serializer):
     table_id = serializers.UUIDField(required=False, allow_null=True)

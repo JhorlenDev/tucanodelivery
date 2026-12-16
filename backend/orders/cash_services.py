@@ -5,7 +5,7 @@ from django.utils import timezone
 from tenants.models import Branch, Membership
 from tenants.access import has_branch_role
 from .models import CashTerminal, CashSession, CashMovement, Payment
-from .services import payment_authorize
+from .services import MANAGEMENT_ROLES, apply_point_changes, payment_authorize
 
 
 def validate_amount(amount, positive=False):
@@ -21,6 +21,20 @@ def authorize_session(branch, user, session):
 
 def cash_expected(session):
     return session.opening_amount + sum((p.amount for p in session.payments.filter(method=Payment.Method.CASH)), Decimal("0.00")) + sum((m.amount if m.kind == CashMovement.Kind.SUPPLY else -m.amount for m in session.movements.all()), Decimal("0.00")) - sum((r.amount for r in session.reversals.filter(payment__method=Payment.Method.CASH)), Decimal("0.00"))
+
+
+@transaction.atomic
+def update_terminal(*, branch, user, terminal_id, name=None, active=None):
+    if not has_branch_role(user, branch.pk, MANAGEMENT_ROLES):
+        raise PermissionDenied("Sem permissão.")
+    Branch.objects.select_for_update().get(pk=branch.pk)
+    terminal = CashTerminal.objects.select_for_update().filter(branch=branch, pk=terminal_id).first()
+    if terminal is None:
+        raise ValidationError("Terminal indisponível.")
+    # Terminal desativado recusa recebimento e estorno, então o caixa precisa fechar antes.
+    if active is False and terminal.sessions.filter(closed_at__isnull=True).exists():
+        raise ValidationError("Este terminal está com o caixa aberto. Feche o caixa antes de desativar.")
+    return apply_point_changes(terminal, name, active)
 
 
 @transaction.atomic
