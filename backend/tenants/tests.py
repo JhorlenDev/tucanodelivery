@@ -97,6 +97,14 @@ class TeamManagementTests(TestCase):
         self.assertEqual(self.client.post(self.url, self.payload, format="json").status_code, 400)
         self.assertFalse(get_user_model().objects.filter(username="ana").exists())
 
+    def test_weak_passwords_are_rejected(self):
+        for password in ("1234567890", "password123", "anasilva2026"):
+            self.payload.update(username="anasilva", password=password)
+            result = self.client.post(self.url, self.payload, format="json")
+            self.assertEqual(result.status_code, 400, password)
+            self.assertIn("password", result.data)
+        self.assertFalse(get_user_model().objects.filter(username="anasilva").exists())
+
     def test_duplicate_username_and_short_password_are_rejected(self):
         self.payload["username"] = "owner"
         self.assertEqual(self.client.post(self.url, self.payload, format="json").status_code, 400)

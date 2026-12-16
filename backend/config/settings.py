@@ -28,6 +28,12 @@ USE_TZ = True
 TIME_ZONE = "UTC"
 LANGUAGE_CODE = "pt-br"
 AUTH_USER_MODEL = "accounts.User"
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
 MEDIA_URL = "/media/"
 MEDIA_ROOT = "/media"
 from datetime import timedelta
@@ -36,5 +42,9 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_THROTTLE_RATES": {"login_account": "10/min", "login_address": "60/min"},
+    # Quantidade de proxies confiáveis à frente da API. Com 0, o X-Forwarded-For
+    # enviado pelo cliente é ignorado e não serve para escapar do limite de login.
+    "NUM_PROXIES": int(os.getenv("DJANGO_NUM_PROXIES", "0")),
 }
 SPECTACULAR_SETTINGS = {"TITLE": "Tucano Delivery API", "VERSION": "0.1.0", "SERVE_PUBLIC": False}

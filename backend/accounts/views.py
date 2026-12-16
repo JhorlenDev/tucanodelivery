@@ -1,8 +1,13 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework_simplejwt.views import TokenObtainPairView
 from tenants.access import accessible_branches
 from tenants.models import Membership
+from .throttles import LoginAccountThrottle, LoginAddressThrottle
+
+class LoginView(TokenObtainPairView):
+    throttle_classes = [LoginAddressThrottle, LoginAccountThrottle]
 
 class MeView(APIView):
     permission_classes = [IsAuthenticated]

@@ -128,6 +128,8 @@ def record_payment(*, branch, user, key, method, amount, tab_id=None, order_id=N
         authorize_session(branch, user, session)
         if session.closed_at is not None or not session.terminal.active:
             raise ValidationError("Sessão de caixa indisponível.")
+    elif method == Payment.Method.CASH:
+        raise ValidationError("Pagamento em dinheiro exige um caixa aberto.")
     if tab_id is not None:
         target = Tab.objects.select_for_update().filter(branch=branch, pk=tab_id, status=Tab.Status.OPEN).first()
     else:

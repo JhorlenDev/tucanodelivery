@@ -1,3 +1,15 @@
+const fieldLabels={name:"Nome",username:"Usuário",password:"Senha",price:"Preço",amount:"Valor",quantity:"Quantidade",category:"Categoria",image:"Imagem",image_url:"Link da imagem",city:"Cidade / UF",company_name:"Nome da empresa",reason:"Justificativa",opening_amount:"Saldo inicial",counted_amount:"Dinheiro contado"};
+// A API devolve texto em "detail", listas ou um objeto por campo; aqui tudo vira frase.
+export function errorMessage(data){
+  const messages=[];
+  const collect=(value,label)=>{
+    if(typeof value==="string")messages.push(label?label+": "+value:value);
+    else if(Array.isArray(value))value.forEach(item=>collect(item,label));
+    else if(value&&typeof value==="object")Object.entries(value).forEach(([key,item])=>collect(item,fieldLabels[key]||label));
+  };
+  collect(data?.detail??data);
+  return [...new Set(messages)].join(" ")||"Não foi possível concluir a operação.";
+}
 export function createApiClient({getAccess,getRefresh,setTokens,persistAuth,onRefreshState}){
   let refreshPromise=null;
   async function api(path,method="GET",body,retry=true){
@@ -10,7 +22,7 @@ export function createApiClient({getAccess,getRefresh,setTokens,persistAuth,onRe
       if(!refreshPromise)refreshPromise=api("/api/v1/auth/refresh/","POST",{refresh:getRefresh()},false).then(token=>{setTokens(token);persistAuth();}).finally(()=>{refreshPromise=null;});
       await refreshPromise;return api(path,method,body,false);
     }
-    if(!response.ok){const error=Error(data.detail||JSON.stringify(data));error.status=response.status;throw error;}
+    if(!response.ok){const error=Error(errorMessage(data));error.status=response.status;throw error;}
     return data;
   }
   async function all(path){let result=[],next=path;while(next){const page=await api(next);if(Array.isArray(page))return page;result.push(...(page.results||[]));next=page.next;}return result;}

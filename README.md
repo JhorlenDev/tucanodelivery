@@ -40,13 +40,19 @@ Para autenticar no PDV, é necessário provisionar uma conta com acesso à empre
 
 ### Identificação da equipe
 
-Na estação **Gestão**, um proprietário ou gerente pode cadastrar um funcionário com nome, usuário, senha inicial (mínimo de 10 caracteres) e função para a filial selecionada. Somente o proprietário pode cadastrar gerentes. Use uma credencial individual por pessoa: o pedido fica associado ao usuário autenticado, e seu nome aparece na lista, nos detalhes, na cozinha e no ticket. Quando o usuário não tem nome cadastrado, aparece o nome de usuário.
+Na estação **Gestão**, um proprietário ou gerente pode cadastrar um funcionário com nome, usuário, senha inicial (mínimo de 10 caracteres; senhas comuns, só com números ou parecidas com o usuário são recusadas) e função para a filial selecionada. Somente o proprietário pode cadastrar gerentes. Use uma credencial individual por pessoa: o pedido fica associado ao usuário autenticado, e seu nome aparece na lista, nos detalhes, na cozinha e no ticket. Quando o usuário não tem nome cadastrado, aparece o nome de usuário.
 
 Em **Gestão → Filial**, o proprietário ou gerente pode informar a cidade e a UF da filial. Essa informação é opcional e aparece junto ao nome do estabelecimento no atendimento.
 
 A tela cria contas novas; a associação de uma conta existente a outras filiais, a edição de funcionários, a troca ou recuperação de senhas e o desligamento de acessos ainda não estão disponíveis nela. Esses processos precisam ser administrados com segurança fora da interface antes de operação real. O nome exibido é o nome atual do usuário, não uma cópia histórica do nome no momento da venda.
 
 Na estação **Caixa**, escolha **Pedidos** para consultar vendas e contas de mesa e registrar valores já recebidos. Operadores de caixa só consultam e movimentam as próprias sessões; gerentes e proprietários podem acessar sessões da filial.
+
+### Limite de tentativas de login
+
+A API aceita até 10 tentativas por minuto de um mesmo endereço para uma mesma conta, e 60 por minuto de um mesmo endereço no total. Acima disso, responde 429. A contagem fica na memória do processo: ela zera ao reiniciar a API e, com vários processos, exige um cache compartilhado (por exemplo, Redis). Atrás de um proxy reverso, informe em `DJANGO_NUM_PROXIES` quantos proxies confiáveis existem, para que o limite use o endereço real do cliente.
+
+Recebimentos em dinheiro precisam estar ligados a um caixa aberto.
 
 ### Acesso pela rede local
 

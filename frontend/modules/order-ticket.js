@@ -1,4 +1,4 @@
-import {elapsedTime, modalityLabels, money, orderDisplayStatus, orderNumber} from "./domain.js";
+import {elapsedTime, formatQuantity, modalityLabels, money, orderDisplayStatus, orderNumber} from "./domain.js";
 import {node} from "./dom.js";
 import {orderDate} from "./station-helpers.js";
 import {withIcon} from "./ui.js";
@@ -50,7 +50,7 @@ export function buildOrderTicket(order) {
   const items = node("div", "", "thermal-items");
   for (const item of order.items) {
     const line = node("div", "", "thermal-item");
-    line.append(node("div", `${item.quantity} × ${item.product_name}`, "thermal-item-main"), node("strong", money(Number(item.quantity) * Number(item.unit_price))));
+    line.append(node("div", `${formatQuantity(item.quantity)} × ${item.product_name}`, "thermal-item-main"), node("strong", money(Number(item.quantity) * Number(item.unit_price))));
     for (const option of item.options_snapshot || []) line.append(node("small", `+ ${option.name}`));
     if (item.note) line.append(node("em", `OBS: ${item.note}`));
     items.append(line);

@@ -4,7 +4,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 from tenants.models import Company, Branch, Membership
 from catalog.models import Category, Product
-from .models import Tab, Order, OrderItem, Payment
+from .models import CashSession, CashTerminal, Tab, Order, OrderItem, Payment
 
 
 class FinanceApiTests(TestCase):
@@ -36,6 +36,10 @@ class FinanceApiTests(TestCase):
         self.assertEqual(self.client.get(self.balance).data["balance"], "10.00")
         self.assertEqual(self.client.post(self.close).status_code, 400)
         self.payload.update(key=str(uuid.uuid4()), method="cash")
+        self.assertEqual(self.pay().status_code, 400)
+        session = CashSession.objects.create(terminal=CashTerminal.objects.create(branch=self.branch, name="1"),
+            opened_by=self.user, opening_amount="0.00")
+        self.payload["cash_session_id"] = str(session.pk)
         self.assertEqual(self.pay().status_code, 201)
         result = self.client.post(self.close)
         self.assertEqual(result.status_code, 200)

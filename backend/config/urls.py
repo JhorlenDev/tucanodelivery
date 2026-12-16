@@ -9,8 +9,8 @@ def health(request):
 
 from tenants.views import BranchList, BranchDetail, TeamMembers
 
-from accounts.views import MeView
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView, TokenBlacklistView
+from accounts.views import LoginView, MeView
+from rest_framework_simplejwt.views import TokenRefreshView, TokenBlacklistView
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 
@@ -76,7 +76,7 @@ urlpatterns = [
     path("gestao/logo-tucano-dev.png", pos_asset, {"asset": "logo-tucano-dev.png"}),
     path("api/v1/service/", include("orders.urls")),
     path("api/v1/catalog/", include("catalog.urls")),
-    path('api/v1/auth/token/', TokenObtainPairView.as_view()),
+    path('api/v1/auth/token/', LoginView.as_view()),
     path('api/v1/auth/refresh/', TokenRefreshView.as_view()),
     path('api/v1/auth/logout/', TokenBlacklistView.as_view()),
     path('api/v1/auth/me/', MeView.as_view()),

@@ -5,7 +5,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
 from tenants.models import Company, Branch, Membership
 from catalog.models import Category, Product
-from .models import Tab, Order, OrderItem, Payment
+from .models import CashTerminal, Tab, Order, OrderItem, Payment
+from .cash_services import open_cash
 from .services import record_payment, close_tab, payment_balance
 
 
@@ -29,6 +30,10 @@ class PaymentServiceTests(TestCase):
         data.update(kwargs)
         return record_payment(**data)
 
+    def open_drawer(self):
+        terminal = CashTerminal.objects.create(branch=self.branch, name="1")
+        return open_cash(branch=self.branch, user=self.user, terminal_id=terminal.pk, opening_amount=Decimal("0.00"))
+
     def close(self):
         return close_tab(branch=self.branch, user=self.user, tab_id=self.tab.pk)
 
@@ -37,9 +42,22 @@ class PaymentServiceTests(TestCase):
         self.assertEqual(payment_balance(self.tab)["balance"], Decimal("12.50"))
         with self.assertRaises(ValidationError):
             self.close()
-        self.pay("12.50", method=Payment.Method.CASH)
+        self.pay("12.50", method=Payment.Method.CASH, cash_session_id=self.open_drawer().pk)
         self.assertEqual(self.close().status, Tab.Status.CLOSED)
         self.assertEqual(self.close().status, Tab.Status.CLOSED)
+
+    def test_cash_requires_open_drawer(self):
+        with self.assertRaisesMessage(ValidationError, "exige um caixa aberto"):
+            self.pay("5.00", method=Payment.Method.CASH)
+        self.assertEqual(Payment.objects.count(), 0)
+
+    def test_retry_of_old_cash_payment_without_drawer_is_still_accepted(self):
+        key = uuid.uuid4()
+        old = Payment.objects.create(branch=self.branch, tab=self.tab, method=Payment.Method.CASH,
+            amount=Decimal("5.00"), idempotency_key=key, recorded_by=self.user)
+        payment, created = self.pay("5.00", method=Payment.Method.CASH, key=key)
+        self.assertFalse(created)
+        self.assertEqual(payment.pk, old.pk)
 
     def test_retry_and_conflicting_key(self):
         key = uuid.uuid4()
