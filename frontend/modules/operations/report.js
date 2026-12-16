@@ -1,4 +1,4 @@
-import {formatQuantity, money, orderNumber, paymentMethodLabels} from "../domain.js";
+import {formatQuantity, modalityLabels, money, orderNumber, paymentMethodLabels} from "../domain.js";
 import {node} from "../dom.js";
 import {orderDate, row} from "../station-helpers.js";
 
@@ -34,18 +34,39 @@ function tiles(values) {
   return grid;
 }
 
+function openEntry(item) {
+  const isTab = item.kind === "tab";
+  const title = isTab
+    ? [item.table || "Comanda", item.label].filter(Boolean).join(" • ")
+    : `Pedido #${orderNumber(item.orders[0])} • ${modalityLabels[item.modality] || item.modality}`;
+  const detail = [`Desde ${orderDate(item.since)}`];
+  if (isTab) detail.push("Pedidos " + item.orders.map(order => "#" + orderNumber(order)).join(", "));
+  if (Number(item.paid)) detail.push(`Total ${money(item.total)}, recebido ${money(item.paid)}`);
+  return entry(title, detail.join(" • "), money(item.balance));
+}
+
+function openSection(title, block, emptyText) {
+  const lines = block.items.map(openEntry);
+  if (block.count > lines.length) lines.push(node("p", `Mostrando as ${lines.length} mais antigas de ${block.count}.`, "station-empty"));
+  return section(`${title} (${block.count})`, lines, emptyText);
+}
+
 function reportContent(data) {
-  const {sales, payments, products, cancellations, reversals} = data;
+  const {sales, payments, products, cancellations, reversals, open} = data;
   const methodName = method => paymentMethodLabels[method] || method;
   return [
     tiles([
       ["Total vendido", money(sales.total)],
+      ["Recebido líquido", money(payments.net)],
+      ["A receber do dia", money(open.period.total)],
+      ["A receber de antes", money(open.before.total)],
       ["Pedidos", String(sales.orders)],
       ["Ticket médio", money(sales.average)],
-      ["Recebido líquido", money(payments.net)],
       ["Estornado", money(payments.reversed)],
       ["Cancelado", money(cancellations.total)],
     ]),
+    ...openSection("A receber deste dia", open.period, "Nada a receber dos pedidos deste dia."),
+    ...(open.before.count ? openSection("Em aberto de dias anteriores", open.before) : []),
     ...section("Recebido por forma de pagamento", payments.methods.map(item => entry(
       methodName(item.method),
       Number(item.reversed) ? `Recebido ${money(item.received)} • Estornado ${money(item.reversed)}` : "",
@@ -74,7 +95,7 @@ export async function renderReportOperations(context) {
   const header = node("div", "", "report-header");
   const title = node("div", "", "station-row-info");
   const heading = node("strong");
-  title.append(heading, node("small", "Vendido conta os pedidos feitos no dia. Recebido conta o dinheiro que entrou no dia, por isso os dois podem ser diferentes."));
+  title.append(heading, node("small", "Vendido conta os pedidos feitos no dia, e Recebido, o dinheiro que entrou no dia. A receber é o que continua em aberto agora."));
   const label = node("label", "Dia");
   const input = document.createElement("input");
   input.type = "date";

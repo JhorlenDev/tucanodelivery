@@ -20,6 +20,7 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 | 16/12/2026 | Troco no pagamento em dinheiro | Commit `feat: calculate change for cash payments` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Gestão da equipe | Commit `feat: edit, reset passwords and disable team members` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Relatório de vendas do dia | Commit `feat: add daily sales report` no mesmo branch, ainda não enviado ao GitHub |
+| 16/12/2026 | A receber no relatório | Commit `feat: show outstanding balances on the sales report` no mesmo branch, ainda não enviado ao GitHub |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -347,6 +348,40 @@ O menu **Cadastros** passou a se chamar **Gestão**, o mesmo nome do endereço `
 
 `docker compose up -d --build`. Não há migração de banco.
 
+## 16/12/2026 — A receber no relatório
+
+O relatório mostrava o que foi vendido e o que entrou, mas não quem ainda está devendo.
+
+### O que mudou
+
+| Bloco | O que mostra |
+| --- | --- |
+| A receber deste dia | Contas dos pedidos do dia que ainda têm saldo |
+| Em aberto de dias anteriores | O que ficou para trás, das mais antigas para as mais novas. Só aparece quando existe |
+
+Cada linha mostra a mesa, a comanda ou o pedido, desde quando está em aberto, quanto já foi recebido e quanto falta.
+
+### Como ler os números
+
+- É a situação **de agora**. Ao consultar um dia passado, o que já foi pago depois não aparece mais.
+- Um estorno faz o valor voltar a ficar em aberto.
+- Na comanda, o pagamento é da conta e quita primeiro os pedidos mais antigos.
+- Pedido sem pagamento registrado aparece como em aberto, mesmo que o dinheiro tenha sido recebido fora do sistema.
+
+### Para a equipe técnica
+
+- A resposta de `reports/sales/` ganhou `open.period` e `open.before`, cada um com `count`, `total` e até 50 `items`.
+- Pedidos sem comanda quitados são descartados no banco. Das comandas, só as abertas são lidas, porque nenhuma fecha com saldo.
+
+### Verificação
+
+- 159 testes automatizados passando (5 novos): pagamento parcial, estorno, mesa que passa de um dia para o outro, arredondamento e isolamento entre empresas.
+- Roteiro do relatório no Firefox ampliado com conta de mesa, pedido antigo sem pagamento e recebimento posterior.
+
+### Para atualizar
+
+`docker compose up -d --build`. Não há migração de banco.
+
 ## Pendências observadas
 
 - O aviso de cancelamento é só visual, sem som.
@@ -357,4 +392,6 @@ O menu **Cadastros** passou a se chamar **Gestão**, o mesmo nome do endereço `
 - Para produção: o ambiente usa o servidor de desenvolvimento do Django, e as imagens enviadas não são servidas com `DEBUG` desligado.
 - Alterações na equipe não ficam registradas (quem desativou ou trocou uma senha, e quando).
 - Quem não é da gestão não troca a própria senha.
-- O relatório mostra um dia por vez, sem exportar ou imprimir, e não lista o que ainda falta receber.
+- O relatório mostra um dia por vez, sem exportar ou imprimir.
+- Para receber uma conta listada no relatório, é preciso ir até Pedidos.
+- Em Gestão → Estrutura, mesas e terminais só podem ser criados: não há lista, edição nem desativação. As categorias também não podem ser renomeadas nem arquivadas.

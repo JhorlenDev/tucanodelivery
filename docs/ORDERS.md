@@ -34,6 +34,7 @@
 - Disponível para proprietário e gerente, por dia, no menu **Relatório**.
 - Vendido: pedidos criados no dia que não estão cancelados. Recebido: pagamentos registrados no dia, menos os estornos registrados no dia.
 - Cancelamentos entram pela data do cancelamento. Um pedido cancelado deixa de contar no vendido do dia em que foi criado.
+- A receber: saldo atual das contas, separado entre pedidos do dia e anteriores. Na comanda, o pagamento quita primeiro os pedidos mais antigos.
 - API: `GET /api/v1/service/<filial>/reports/sales/?start=<ISO>&end=<ISO>`, com no máximo 31 dias; `end` não entra no período.
 
 ## Lista de pedidos

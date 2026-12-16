@@ -12,7 +12,7 @@ from rest_framework.test import APIClient
 from catalog.models import Category, Product
 from tenants.models import Branch, Company, Membership
 
-from .models import CashTerminal, Order, Payment
+from .models import CashTerminal, Order, Payment, ServiceTable
 
 
 class SalesReportTests(TestCase):
@@ -40,16 +40,20 @@ class SalesReportTests(TestCase):
         category, _ = Category.objects.get_or_create(company=branch.company, name="Cardápio")
         return Product.objects.create(category=category, name=name, price=price)
 
-    def order(self, *items, client=None, base=None):
-        response = (client or self.client).post((base or self.base) + "orders/", {
-            "key": str(uuid.uuid4()), "channel": "cashier", "modality": "takeaway",
+    def order(self, *items, client=None, base=None, table=None):
+        data = {
+            "key": str(uuid.uuid4()), "channel": "cashier", "modality": "table" if table else "takeaway",
             "items": [{"product": str(product.pk), "quantity": quantity} for product, quantity in items],
-        }, format="json")
+        }
+        if table:
+            data["table_id"] = str(table.pk)
+        response = (client or self.client).post((base or self.base) + "orders/", data, format="json")
         self.assertEqual(response.status_code, 201, response.data)
         return response.data
 
-    def pay(self, order, method, amount):
-        data = {"key": str(uuid.uuid4()), "order_id": order["id"], "method": method, "amount": amount,
+    def pay(self, order, method, amount, tab=None):
+        target = {"tab_id": tab} if tab else {"order_id": order["id"]}
+        data = {"key": str(uuid.uuid4()), **target, "method": method, "amount": amount,
                 "cash_session_id": self.session if method == "cash" else None}
         response = self.client.post(self.base + "payments/", data, format="json")
         self.assertEqual(response.status_code, 201, response.data)
@@ -127,8 +131,11 @@ class SalesReportTests(TestCase):
         outsider = self.person("outro", Membership.Role.OWNER, self.other)
         client = APIClient()
         client.force_authenticate(outsider)
-        self.order((self.product(self.other, "Alheio", "99.00"), "1"), client=client, base=f"/api/v1/service/{self.other.pk}/")
+        alien, base = self.product(self.other, "Alheio", "99.00"), f"/api/v1/service/{self.other.pk}/"
+        self.order((alien, "1"), client=client, base=base)
+        self.order((alien, "1"), client=client, base=base, table=ServiceTable.objects.create(branch=self.other, name="Mesa 1"))
         self.assertEqual(self.report().data["sales"]["orders"], 0)
+        self.assertEqual((self.open_block()[0], self.open_block("before")[0]), (0, 0))
         self.assertEqual(self.report(base=f"/api/v1/service/{self.other.pk}/").status_code, 404)
 
     def test_only_management_sees_the_report(self):
@@ -144,8 +151,66 @@ class SalesReportTests(TestCase):
         self.assertEqual(self.report(start=self.end, end=self.start).status_code, 400)
         self.assertEqual(self.report(start=self.start, end=self.start + timedelta(days=32)).status_code, 400)
 
+    def open_block(self, part="period"):
+        block = self.report().data["open"][part]
+        return block["count"], block["total"], [(item["kind"], item["total"], item["paid"], item["balance"]) for item in block["items"]]
+
+    def test_open_orders_show_only_what_is_missing(self):
+        paid = self.order((self.cheese, "1"))
+        self.pay(paid, "pix", "10.00")
+        partial = self.order((self.cheese, "2"))
+        self.pay(partial, "pix", "5.00")
+        self.order((self.juice, "1"))
+        cancelled = self.order((self.juice, "5"))
+        self.client.post(self.base + f"orders/{cancelled['id']}/cancel/", {"reason": "Teste"}, format="json")
+        self.assertEqual(self.open_block(), (2, "22.00", [("order", "20.00", "5.00", "15.00"), ("order", "7.00", "0.00", "7.00")]))
+        self.assertEqual(self.open_block("before"), (0, "0.00", []))
+
+    def test_reversal_puts_the_value_back_to_receive(self):
+        order = self.order((self.cheese, "1"))
+        payment = self.pay(order, "pix", "10.00")
+        self.assertEqual(self.open_block()[:2], (0, "0.00"))
+        response = self.client.post(self.base + f"payments/{payment['id']}/reversals/", {
+            "key": str(uuid.uuid4()), "amount": "4.00", "reason": "Ajuste",
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(self.open_block(), (1, "4.00", [("order", "10.00", "6.00", "4.00")]))
+
+    def test_table_account_is_one_entry_and_older_orders_are_paid_first(self):
+        table = ServiceTable.objects.create(branch=self.branch, name="Mesa 1")
+        first = self.order((self.cheese, "2"), table=table)   # 20,00, ontem
+        second = self.order((self.juice, "2"), table=table)   # 14,00, hoje
+        Order.objects.filter(pk=first["id"]).update(created_at=timezone.now() - timedelta(days=1))
+        self.pay(None, "pix", "12.00", tab=first["tab"])
+        self.assertEqual(self.open_block("before"), (1, "8.00", [("tab", "20.00", "12.00", "8.00")]))
+        self.assertEqual(self.open_block(), (1, "14.00", [("tab", "14.00", "0.00", "14.00")]))
+        entry = self.report().data["open"]["period"]["items"][0]
+        self.assertEqual((entry["table"], entry["orders"]), ("Mesa 1", [{"id": second["id"], "number": second["number"]}]))
+        self.pay(None, "pix", "22.00", tab=first["tab"])
+        self.assertEqual((self.open_block()[0], self.open_block("before")[0]), (0, 0))
+
+    def test_open_balance_is_current_and_split_by_order_date(self):
+        order = self.order((self.cheese, "1"))
+        Order.objects.filter(pk=order["id"]).update(created_at=timezone.now() - timedelta(days=3))
+        self.assertEqual((self.open_block()[0], self.open_block("before")[:2]), (0, (1, "10.00")))
+        self.pay(order, "pix", "10.00")
+        self.assertEqual(self.open_block("before")[:2], (0, "0.00"))
+
+    def test_open_balance_matches_the_order_rounding(self):
+        cheap = self.product(self.branch, "Granel", "0.33")
+        order = self.order((cheap, "1.5"), (cheap, "1.5"))
+        self.assertEqual(self.open_block()[1], order["total"])
+        self.pay(order, "pix", order["total"])
+        self.assertEqual(self.open_block()[0], 0)
+
     def test_query_count_does_not_grow_with_sales(self):
+        tables = iter(range(1, 20))
+
         def activity():
+            table = ServiceTable.objects.create(branch=self.branch, name=f"Mesa {next(tables)}")
+            account = self.order((self.cheese, "1"), table=table)
+            self.pay(None, "pix", "3.00", tab=account["tab"])
+            self.order((self.juice, "1"))
             paid = self.order((self.cheese, "1"), (self.juice, "2"))
             payment = self.pay(paid, "pix", "24.00")
             response = self.client.post(self.base + f"payments/{payment['id']}/reversals/", {
@@ -163,4 +228,5 @@ class SalesReportTests(TestCase):
             activity()
         with self.assertNumQueries(expected):
             data = self.report().data
-        self.assertEqual((data["sales"]["orders"], data["cancellations"]["count"], len(data["reversals"])), (5, 5, 5))
+        self.assertEqual((data["sales"]["orders"], data["cancellations"]["count"], len(data["reversals"])), (15, 5, 5))
+        self.assertEqual(data["open"]["period"]["count"], 15)
