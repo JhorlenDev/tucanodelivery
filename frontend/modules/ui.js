@@ -4,6 +4,7 @@
  * manualmente em cada fluxo.
  */
 export const iconPaths = {
+  back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',
   edit:'<path d="m16 3 5 5-12 12-6 1 1-6L16 3zM13 6l5 5"/>',
   archive:'<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8M10 12h4"/>',
   restore:'<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M12 8v8M8 12h8"/>',
