@@ -3,11 +3,12 @@ import hashlib
 import json
 from decimal import Decimal, ROUND_HALF_UP
 from django.db import transaction
+from django.utils import timezone
 from django.core.exceptions import ValidationError, PermissionDenied
 from tenants.access import has_branch_role
 from tenants.models import Branch, Membership
 from catalog.models import Product, OptionGroup, ProductOption
-from .models import ServiceTable, Tab, Order, OrderItem, Payment
+from .models import ServiceTable, Tab, Order, OrderItem, Payment, PaymentReversal
 
 SELL_ROLES = [Membership.Role.OWNER, Membership.Role.MANAGER, Membership.Role.ATTENDANT, Membership.Role.CASHIER]
 
@@ -103,10 +104,14 @@ def payment_authorize(branch, user):
     if not has_branch_role(user, branch.pk, PAYMENT_ROLES):
         raise PermissionDenied("Sem permissão financeira.")
 
+def paid_amount(payment):
+    """Valor do pagamento que ainda não foi estornado."""
+    return payment.amount - sum((r.amount for r in payment.reversals.all()), Decimal("0.00"))
+
 def payment_balance(target):
     orders = target.orders.exclude(production_status=Order.Production.CANCELLED).prefetch_related("items") if isinstance(target, Tab) else [target]
     total = sum((order_total(o) for o in orders if o.production_status != Order.Production.CANCELLED), Decimal("0.00"))
-    paid = sum((p.amount for p in target.payments.all()), Decimal("0.00"))
+    paid = sum((paid_amount(p) for p in target.payments.prefetch_related("reversals")), Decimal("0.00"))
     return {"total": total, "paid": paid, "balance": total - paid}
 
 @transaction.atomic
@@ -158,3 +163,75 @@ def close_tab(*, branch, user, tab_id):
     tab.status = Tab.Status.CLOSED
     tab.save(update_fields=["status"])
     return tab
+
+# Cancelar pedido em preparo e devolver dinheiro são decisões da gestão.
+MANAGEMENT_ROLES = [Membership.Role.OWNER, Membership.Role.MANAGER]
+
+def clean_reason(reason):
+    reason = reason.strip() if isinstance(reason, str) else ""
+    if not reason or len(reason) > 250:
+        raise ValidationError("Informe o motivo com até 250 caracteres.")
+    return reason
+
+@transaction.atomic
+def cancel_order(*, branch, user, order_id, reason):
+    authorize(branch, user)
+    Branch.objects.select_for_update().get(pk=branch.pk)
+    order = Order.objects.select_for_update().filter(branch=branch, pk=order_id).first()
+    if order is None:
+        raise ValidationError("Pedido indisponível.")
+    if order.production_status == Order.Production.CANCELLED:
+        return order
+    if order.production_status == Order.Production.COMPLETED:
+        raise ValidationError("Pedido já entregue não pode ser cancelado.")
+    if order.production_status != Order.Production.PENDING and not has_branch_role(user, branch.pk, MANAGEMENT_ROLES):
+        raise PermissionDenied("Pedido em preparo ou pronto só pode ser cancelado por gerente ou proprietário.")
+    reason = clean_reason(reason)
+    if order.tab_id is None:
+        if payment_balance(order)["paid"] > 0:
+            raise ValidationError("Este pedido já tem pagamento. Registre o estorno antes de cancelar.")
+    else:
+        # Na comanda o pagamento é da conta: só impede o que passaria a sobrar.
+        account = payment_balance(Tab.objects.select_for_update().get(pk=order.tab_id))
+        excess = account["paid"] - (account["total"] - order_total(order))
+        if excess > 0:
+            value = f"R$ {excess:.2f}".replace(".", ",")
+            raise ValidationError(f"Sem este pedido, a conta ficaria com {value} recebidos a mais. Registre o estorno antes de cancelar.")
+    order.production_status = Order.Production.CANCELLED
+    order.cancelled_at = timezone.now()
+    order.cancelled_by = user
+    order.cancellation_reason = reason
+    order.save(update_fields=["production_status", "cancelled_at", "cancelled_by", "cancellation_reason"])
+    return order
+
+@transaction.atomic
+def reverse_payment(*, branch, user, payment_id, amount, reason, key, cash_session_id=None):
+    from .cash_services import cash_expected, locked_session, validate_amount
+    if not has_branch_role(user, branch.pk, MANAGEMENT_ROLES):
+        raise PermissionDenied("Somente gerente ou proprietário podem registrar estorno.")
+    validate_amount(amount, positive=True)
+    reason = clean_reason(reason)
+    Branch.objects.select_for_update().get(pk=branch.pk)
+    payment = Payment.objects.select_for_update().filter(branch=branch, pk=payment_id).first()
+    if payment is None:
+        raise ValidationError("Pagamento indisponível.")
+    existing = payment.reversals.filter(idempotency_key=key).first()
+    if existing:
+        if (existing.amount, existing.reason, existing.recorded_by_id, existing.cash_session_id) != (amount, reason, user.pk, cash_session_id):
+            raise ValidationError("Chave de estorno reutilizada com dados diferentes.")
+        return existing, False
+    if payment.tab_id and payment.tab.status != Tab.Status.OPEN:
+        raise ValidationError("A conta já foi encerrada; o estorno não está disponível.")
+    if amount > paid_amount(payment):
+        raise ValidationError("O estorno é maior que o valor ainda não estornado deste pagamento.")
+    session = None
+    if cash_session_id is not None:
+        session = locked_session(branch, cash_session_id)
+        if session.closed_at is not None or not session.terminal.active:
+            raise ValidationError("Sessão de caixa indisponível.")
+    if payment.method == Payment.Method.CASH:
+        if session is None:
+            raise ValidationError("Estorno em dinheiro exige um caixa aberto.")
+        if amount > cash_expected(session):
+            raise ValidationError("Não há dinheiro suficiente neste caixa para o estorno.")
+    return PaymentReversal.objects.create(payment=payment, cash_session=session, amount=amount, reason=reason, recorded_by=user, idempotency_key=key), True

@@ -33,6 +33,12 @@ export function buildOrderTicket(order) {
     ticket.append(completion);
   }
 
+  if (order.production_status === "cancelled") {
+    const cancellation = node("div", "", "completion-details");
+    cancellation.append(node("strong", "PEDIDO CANCELADO"), node("span", `Motivo: ${order.cancellation_reason || "não registrado"}`));
+    ticket.append(cancellation);
+  }
+
   if (order.preparation_started_at || order.ready_at) {
     const timing = node("div", "", "production-timing");
     if (order.preparation_started_at) {
@@ -59,6 +65,6 @@ export function buildOrderTicket(order) {
 
   const total = node("div", "", "thermal-total");
   total.append(node("span", "TOTAL"), node("strong", money(order.total)));
-  ticket.append(total, node("p", "Confira os itens antes de iniciar o preparo.", "thermal-footer"));
+  ticket.append(total, node("p", order.production_status === "cancelled" ? "Não preparar este pedido." : "Confira os itens antes de iniciar o preparo.", "thermal-footer"));
   return ticket;
 }

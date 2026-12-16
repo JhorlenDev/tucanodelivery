@@ -64,6 +64,9 @@ class Order(models.Model):
     completed_at = models.DateTimeField(null=True, blank=True)
     completed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="completed_orders", null=True, blank=True)
     completion_recipient = models.CharField(max_length=120, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="cancelled_orders", null=True, blank=True)
+    cancellation_reason = models.CharField(max_length=250, blank=True)
     production_status = models.CharField(max_length=20, choices=Production.choices, default=Production.PENDING)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_orders")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -114,6 +117,25 @@ class Payment(models.Model):
             models.CheckConstraint(condition=models.Q(amount__gt=0), name="orders_payment_positive"),
             models.CheckConstraint(condition=(models.Q(tab__isnull=False, order__isnull=True) | models.Q(tab__isnull=True, order__isnull=False)), name="orders_payment_one_target"),
             models.UniqueConstraint(fields=["branch", "idempotency_key"], name="orders_payment_unique_key"),
+        ]
+
+class PaymentReversal(models.Model):
+    """Estorno total ou parcial. O pagamento original nunca é alterado nem apagado."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="reversals")
+    # Caixa de onde o valor saiu, que pode ser diferente do caixa que o recebeu.
+    cash_session = models.ForeignKey("CashSession", on_delete=models.PROTECT, null=True, blank=True, related_name="reversals")
+    amount = models.DecimalField(max_digits=18, decimal_places=2)
+    reason = models.CharField(max_length=250)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="recorded_reversals")
+    created_at = models.DateTimeField(auto_now_add=True)
+    idempotency_key = models.UUIDField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="orders_reversal_positive"),
+            models.UniqueConstraint(fields=["payment", "idempotency_key"], name="orders_reversal_key"),
         ]
 
 class CashTerminal(models.Model):

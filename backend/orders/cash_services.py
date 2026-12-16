@@ -20,7 +20,7 @@ def authorize_session(branch, user, session):
 
 
 def cash_expected(session):
-    return session.opening_amount + sum((p.amount for p in session.payments.filter(method=Payment.Method.CASH)), Decimal("0.00")) + sum((m.amount if m.kind == CashMovement.Kind.SUPPLY else -m.amount for m in session.movements.all()), Decimal("0.00"))
+    return session.opening_amount + sum((p.amount for p in session.payments.filter(method=Payment.Method.CASH)), Decimal("0.00")) + sum((m.amount if m.kind == CashMovement.Kind.SUPPLY else -m.amount for m in session.movements.all()), Decimal("0.00")) - sum((r.amount for r in session.reversals.filter(payment__method=Payment.Method.CASH)), Decimal("0.00"))
 
 
 @transaction.atomic

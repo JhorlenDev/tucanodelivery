@@ -1,7 +1,7 @@
 from django.urls import path
-from .views import TableList, TabList, OrderList, OrderDetail, ProductionQueue, ProductionStatus, OrderComplete, OrderDispatch
+from .views import TableList, TabList, OrderList, OrderDetail, ProductionQueue, ProductionStatus, OrderComplete, OrderDispatch, OrderCancel
 
-from .finance import PaymentList, BalanceDetail, TabClose
+from .finance import PaymentList, PaymentReversalCreate, BalanceDetail, TabClose
 
 from .cash_api import TerminalList, SessionList, MovementList, SessionClose, SessionSummary
 
@@ -12,8 +12,10 @@ urlpatterns = [
     path("<uuid:branch_id>/cash/sessions/<uuid:pk>/close/", SessionClose.as_view()),
     path("<uuid:branch_id>/cash/sessions/<uuid:pk>/summary/", SessionSummary.as_view()),
     path("<uuid:branch_id>/payments/", PaymentList.as_view()),
+    path("<uuid:branch_id>/payments/<uuid:pk>/reversals/", PaymentReversalCreate.as_view()),
     path("<uuid:branch_id>/finance/<str:target>/<uuid:pk>/balance/", BalanceDetail.as_view()),
     path("<uuid:branch_id>/tabs/<uuid:pk>/close/", TabClose.as_view()),
+    path("<uuid:branch_id>/orders/<uuid:pk>/cancel/", OrderCancel.as_view()),
     path("<uuid:branch_id>/orders/<uuid:pk>/complete/", OrderComplete.as_view()),
     path("<uuid:branch_id>/orders/<uuid:pk>/dispatch/", OrderDispatch.as_view()),
     path("<uuid:branch_id>/production/", ProductionQueue.as_view()),

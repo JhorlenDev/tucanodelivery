@@ -1,5 +1,5 @@
 from datetime import timedelta
-from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.exceptions import ValidationError as DjangoValidationError, PermissionDenied as DjangoPermissionDenied
 from django.db import IntegrityError, models, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -11,8 +11,8 @@ from rest_framework.response import Response
 from tenants.access import accessible_branches, has_branch_role
 from tenants.models import Membership
 from .models import ServiceTable, Tab, Order
-from .serializers import TableSerializer, OpenTabSerializer, TabSerializer, OrderInput, OrderSerializer
-from .services import open_tab, create_order, SELL_ROLES
+from .serializers import TableSerializer, OpenTabSerializer, TabSerializer, OrderInput, OrderSerializer, CancelInput
+from .services import open_tab, create_order, cancel_order, SELL_ROLES
 
 class Pagination(PageNumberPagination):
     page_size = 50
@@ -62,7 +62,7 @@ class OrderList(BranchMixin, generics.ListCreateAPIView):
     serializer_class = OrderSerializer
     def get_queryset(self):
         self.require_roles(SELL_ROLES)
-        return Order.objects.filter(branch=self.branch).select_related("created_by", "completed_by", "branch__company", "tab__table").prefetch_related("items").order_by("-created_at", "pk")
+        return Order.objects.filter(branch=self.branch).select_related("created_by", "completed_by", "cancelled_by", "branch__company", "tab__table").prefetch_related("items").order_by("-created_at", "pk")
 
     def create(self, request, *args, **kwargs):
         self.require_roles(SELL_ROLES)
@@ -78,7 +78,7 @@ class OrderDetail(BranchMixin, generics.RetrieveAPIView):
     serializer_class = OrderSerializer
     def get_queryset(self):
         self.require_roles(SELL_ROLES)
-        return Order.objects.filter(branch=self.branch).select_related("created_by", "completed_by", "branch__company", "tab__table").prefetch_related("items")
+        return Order.objects.filter(branch=self.branch).select_related("created_by", "completed_by", "cancelled_by", "branch__company", "tab__table").prefetch_related("items")
 
 # Production queue is independent of payment and sales permissions.
 PRODUCTION_ROLES = [Membership.Role.OWNER, Membership.Role.MANAGER, Membership.Role.KITCHEN]
@@ -99,12 +99,12 @@ class ProductionQueue(BranchMixin, generics.ListAPIView):
                 if not start or not end or not timezone.is_aware(start) or not timezone.is_aware(end) or end <= start or end - start > timedelta(days=2):
                     raise ValidationError({"date": "Período de finalização inválido."})
                 queryset = queryset.filter(completed_at__gte=start, completed_at__lt=end)
-            return queryset.select_related("created_by", "completed_by", "branch__company", "tab__table").prefetch_related("items").order_by(models.F("completed_at").desc(nulls_last=True), "-created_at", "pk")[:100]
+            return queryset.select_related("created_by", "completed_by", "cancelled_by", "branch__company", "tab__table").prefetch_related("items").order_by(models.F("completed_at").desc(nulls_last=True), "-created_at", "pk")[:100]
         return Order.objects.filter(
             branch=self.branch,
             dispatched_at__isnull=True,
             production_status__in=[Order.Production.PENDING, Order.Production.PREPARING, Order.Production.READY],
-        ).select_related("created_by", "completed_by", "branch__company", "tab__table").prefetch_related("items").order_by("created_at", "pk")
+        ).select_related("created_by", "completed_by", "cancelled_by", "branch__company", "tab__table").prefetch_related("items").order_by("created_at", "pk")
 
 class ProductionStatus(BranchMixin, generics.GenericAPIView):
     serializer_class = OrderSerializer
@@ -164,4 +164,20 @@ class OrderComplete(BranchMixin, generics.GenericAPIView):
         order.completed_by = request.user
         order.completion_recipient = recipient.strip()
         order.save(update_fields=["production_status", "completed_at", "completed_by", "completion_recipient"])
+        return Response(self.get_serializer(order).data)
+
+class OrderCancel(BranchMixin, generics.GenericAPIView):
+    serializer_class = OrderSerializer
+
+    def post(self, request, *args, **kwargs):
+        self.require_roles(SELL_ROLES)
+        get_object_or_404(Order, branch=self.branch, pk=kwargs["pk"])
+        data = CancelInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            order = cancel_order(branch=self.branch, user=request.user, order_id=kwargs["pk"], **data.validated_data)
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages)
+        except DjangoPermissionDenied as exc:
+            raise PermissionDenied(str(exc))
         return Response(self.get_serializer(order).data)

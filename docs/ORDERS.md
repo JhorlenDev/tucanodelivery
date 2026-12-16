@@ -8,3 +8,19 @@
 - Toda operação é limitada à filial autorizada. Criação de pedido deve aceitar chave de idempotência por filial, com verificação do conteúdo em reenvios.
 - Cancelamento, fechamento, estoque e pagamentos serão serviços transacionais com auditoria. Não excluir pedidos históricos.
 - O núcleo não depende do segmento comercial.
+
+## Cancelamento
+- Pedido aguardando preparo: pode ser cancelado por quem vende (proprietário, gerente, atendente ou caixa).
+- Pedido em preparo ou pronto: somente gerente ou proprietário.
+- Pedido entregue não é cancelado.
+- O motivo é obrigatório. O pedido continua no histórico, com quem cancelou e quando.
+- Se houver pagamento, o estorno vem antes. Na comanda, só o valor que passaria a sobrar precisa ser estornado.
+- API: `POST /api/v1/service/<filial>/orders/<pedido>/cancel/` com `reason`.
+
+## Estorno
+- Somente gerente ou proprietário. Pode ser parcial, até o valor ainda não estornado.
+- O pagamento original não é alterado nem apagado; o estorno é um registro à parte, com motivo e autor.
+- Estorno em dinheiro exige um caixa aberto com saldo e sai desse caixa. Caixas já fechados não mudam.
+- Pix e cartão são apenas registrados: o sistema não devolve o dinheiro.
+- Conta de mesa encerrada não aceita estorno.
+- API: `POST /api/v1/service/<filial>/payments/<pagamento>/reversals/` com `key`, `amount`, `reason` e `cash_session_id` (obrigatório em dinheiro).

@@ -10,7 +10,8 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 
 | Data | Entrega | Situação |
 | --- | --- | --- |
-| 16/12/2026 | Correções de uso e segurança | No branch `fix/correcoes-pequenas`, ainda não enviado ao GitHub |
+| 16/12/2026 | Correções de uso e segurança | Commit `fix: harden login and cash payments, readable errors and quantities` no branch `fix/correcoes-pequenas`, ainda não enviado ao GitHub |
+| 16/12/2026 | Cancelamento de pedido e estorno | Commit `feat: cancel orders and reverse payments` no mesmo branch, ainda não enviado ao GitHub |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -57,8 +58,57 @@ Problemas encontrados na revisão do código. Os de quantidade, erro, senha, log
 
 `docker compose up -d --build`. Não há migração de banco.
 
+## 16/12/2026 — Cancelamento de pedido e estorno
+
+Antes não havia como cancelar um pedido: um lançamento errado ficava na fila da cozinha e, em mesa, impedia o fechamento da conta até ser marcado como entregue e pago. Também não havia como desfazer um pagamento.
+
+### Regras
+
+| Situação | Quem pode |
+| --- | --- |
+| Cancelar pedido aguardando preparo | Proprietário, gerente, atendente ou caixa |
+| Cancelar pedido em preparo ou pronto | Proprietário ou gerente |
+| Cancelar pedido entregue | Ninguém |
+| Estornar pagamento | Proprietário ou gerente (**confirmar com a equipe**) |
+
+- O cancelamento exige motivo. O pedido não é apagado.
+- Pedido pago precisa de estorno antes. Na comanda, só o valor que passaria a sobrar.
+- O estorno pode ser parcial e não altera o pagamento original.
+- Estorno em dinheiro sai de um caixa aberto. Caixas fechados não são reescritos.
+- Pix e cartão são apenas registrados: o sistema não devolve o dinheiro.
+- Conta de mesa já encerrada não aceita estorno.
+
+### Na tela
+
+- Detalhes do pedido: botão **Cancelar pedido**, com campo de motivo. Mostra quem cancelou, quando e por quê.
+- Pagamentos: lista de recebimentos com o botão **Estornar**.
+- Conferência do caixa: nova seção **Estornos**.
+- Ticket de pedido cancelado: sai marcado como **PEDIDO CANCELADO**.
+
+### Para a equipe técnica
+
+- Migração `orders/0008_cancellation_and_reversal`: três campos em `Order` e o modelo `PaymentReversal`.
+- `POST /api/v1/service/<filial>/orders/<pedido>/cancel/` (`reason`).
+- `POST /api/v1/service/<filial>/payments/<pagamento>/reversals/` (`key`, `amount`, `reason`, `cash_session_id`).
+- A listagem de pagamentos ganhou `reversals` e `reversible_amount`; o resumo do caixa, `reversed_by_method`; o pedido, `cancelled_at`, `cancelled_by_name` e `cancellation_reason`.
+- O saldo de pedidos e contas e o dinheiro esperado no caixa passam a descontar os estornos.
+
+### Verificação
+
+- 110 testes automatizados passando (17 novos).
+- Roteiro automatizado no Firefox: pagar, tentar cancelar, estornar, cancelar, conferir o caixa e validar o que o atendente pode fazer, em tela de computador e de celular.
+
+### Para atualizar
+
+```bash
+docker compose up -d --build
+docker compose exec api python manage.py migrate
+```
+
 ## Pendências observadas
 
+- A cozinha não recebe aviso de cancelamento: o pedido apenas some da fila na próxima atualização, mesmo que já esteja em preparo.
+- Pelo código (não testado), a atualização automática da cozinha fica pausada enquanto um botão da tela está em foco, o que pode atrasar o sumiço do pedido cancelado.
 - Em `/pdv/`, os filtros da cozinha aparecem sem estilo (o CSS só vale em `/cozinha/`).
 - A tela de Pedidos baixa o histórico inteiro a cada 15 segundos.
 - A Gestão não cadastra adicionais (só pela API).

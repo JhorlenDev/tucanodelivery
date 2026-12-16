@@ -33,6 +33,9 @@ class OrderInput(serializers.Serializer):
     table_id = serializers.UUIDField(required=False, allow_null=True, default=None)
     items = ItemInput(many=True, allow_empty=False, max_length=100)
 
+class CancelInput(serializers.Serializer):
+    reason = serializers.CharField(max_length=250)
+
 class ItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem
@@ -47,6 +50,7 @@ class OrderSerializer(serializers.ModelSerializer):
     account_label = serializers.SerializerMethodField()
     created_by_name = serializers.SerializerMethodField()
     completed_by_name = serializers.SerializerMethodField()
+    cancelled_by_name = serializers.SerializerMethodField()
 
     def get_total(self, obj):
         return str(order_total(obj))
@@ -63,6 +67,9 @@ class OrderSerializer(serializers.ModelSerializer):
     def get_completed_by_name(self, obj):
         return (obj.completed_by.get_full_name().strip() or obj.completed_by.get_username()) if obj.completed_by_id else None
 
+    def get_cancelled_by_name(self, obj):
+        return (obj.cancelled_by.get_full_name().strip() or obj.cancelled_by.get_username()) if obj.cancelled_by_id else None
+
     class Meta:
         model = Order
-        fields = ("id", "number", "tab", "channel", "modality", "production_status", "created_at", "preparation_started_at", "ready_at", "dispatched_at", "completed_at", "completed_by_name", "completion_recipient", "created_by_name", "items", "total", "company_name", "branch_name", "table_name", "account_label")
+        fields = ("id", "number", "tab", "channel", "modality", "production_status", "created_at", "preparation_started_at", "ready_at", "dispatched_at", "completed_at", "completed_by_name", "completion_recipient", "cancelled_at", "cancelled_by_name", "cancellation_reason", "created_by_name", "items", "total", "company_name", "branch_name", "table_name", "account_label")

@@ -146,5 +146,6 @@ class SessionSummary(CashMixin, generics.GenericAPIView):
         expected = session.expected_amount if session.closed_at is not None else cash_expected(session)
         received = {row["method"]: format(row["total"], ".2f") for row in session.payments.values("method").annotate(total=Sum("amount"))}
         movements = {row["kind"]: format(row["total"], ".2f") for row in session.movements.values("kind").annotate(total=Sum("amount"))}
+        reversed_amounts = {row["payment__method"]: format(row["total"], ".2f") for row in session.reversals.values("payment__method").annotate(total=Sum("amount"))}
         difference = None if session.counted_amount is None else format(session.counted_amount - expected, ".2f")
-        return Response({"session": SessionSerializer(session).data, "expected_cash": format(expected, ".2f"), "difference": difference, "received_by_method": received, "movements_by_kind": movements})
+        return Response({"session": SessionSerializer(session).data, "expected_cash": format(expected, ".2f"), "difference": difference, "received_by_method": received, "reversed_by_method": reversed_amounts, "movements_by_kind": movements})
