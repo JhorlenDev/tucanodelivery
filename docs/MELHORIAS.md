@@ -10,20 +10,20 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 
 | Data | Entrega | Situação |
 | --- | --- | --- |
-| 16/12/2026 | Correções de uso e segurança | Commit `fix: harden login and cash payments, readable errors and quantities` no branch `melhorias/operacao`, ainda não enviado ao GitHub |
-| 16/12/2026 | Cancelamento de pedido e estorno | Commit `feat: cancel orders and reverse payments` no mesmo branch, ainda não enviado ao GitHub |
-| 16/12/2026 | Aviso de cancelamento na cozinha | Commit `feat: warn the kitchen about cancelled orders` no mesmo branch, ainda não enviado ao GitHub |
-| 16/12/2026 | Tela de Pedidos mais leve | Commit `perf: paginate and filter the orders screen on the server` no mesmo branch, ainda não enviado ao GitHub |
-| 16/12/2026 | Adicionais pela Gestão | Commit `feat: manage product add-ons on the management screen` no mesmo branch, ainda não enviado ao GitHub |
-| 16/12/2026 | Uma área por vez na tela completa | Commit `feat: show one area at a time on the full station` no mesmo branch, ainda não enviado ao GitHub |
-| 16/12/2026 | Adicionais e observação no carrinho | Commit `feat: show add-ons and notes in the cart` no mesmo branch, ainda não enviado ao GitHub |
-| 16/12/2026 | Troco no pagamento em dinheiro | Commit `feat: calculate change for cash payments` no mesmo branch, ainda não enviado ao GitHub |
-| 16/12/2026 | Gestão da equipe | Commit `feat: edit, reset passwords and disable team members` no mesmo branch, ainda não enviado ao GitHub |
-| 16/12/2026 | Relatório de vendas do dia | Commit `feat: add daily sales report` no mesmo branch, ainda não enviado ao GitHub |
-| 16/12/2026 | A receber no relatório | Commit `feat: show outstanding balances on the sales report` no mesmo branch, ainda não enviado ao GitHub |
-| 16/12/2026 | Edição e desativação de mesas e terminais | Commit `feat: edit and disable tables and cash terminals` no mesmo branch, ainda não enviado ao GitHub |
-| 16/12/2026 | Edição e arquivamento de categorias | Commit `feat: rename and archive product categories` no mesmo branch, ainda não enviado ao GitHub |
-| 16/12/2026 | Mudança de categoria do produto | Commit `feat: move products between categories` no mesmo branch, ainda não enviado ao GitHub |
+| 16/12/2026 | Correções de uso e segurança | Commit `fix: harden login and cash payments, readable errors and quantities` no branch `melhorias/operacao` |
+| 16/12/2026 | Cancelamento de pedido e estorno | Commit `feat: cancel orders and reverse payments` no mesmo branch |
+| 16/12/2026 | Aviso de cancelamento na cozinha | Commit `feat: warn the kitchen about cancelled orders` no mesmo branch |
+| 16/12/2026 | Tela de Pedidos mais leve | Commit `perf: paginate and filter the orders screen on the server` no mesmo branch |
+| 16/12/2026 | Adicionais pela Gestão | Commit `feat: manage product add-ons on the management screen` no mesmo branch |
+| 16/12/2026 | Uma área por vez na tela completa | Commit `feat: show one area at a time on the full station` no mesmo branch |
+| 16/12/2026 | Adicionais e observação no carrinho | Commit `feat: show add-ons and notes in the cart` no mesmo branch |
+| 16/12/2026 | Troco no pagamento em dinheiro | Commit `feat: calculate change for cash payments` no mesmo branch |
+| 16/12/2026 | Gestão da equipe | Commit `feat: edit, reset passwords and disable team members` no mesmo branch |
+| 16/12/2026 | Relatório de vendas do dia | Commit `feat: add daily sales report` no mesmo branch |
+| 16/12/2026 | A receber no relatório | Commit `feat: show outstanding balances on the sales report` no mesmo branch |
+| 16/12/2026 | Edição e desativação de mesas e terminais | Commit `feat: edit and disable tables and cash terminals` no mesmo branch |
+| 16/12/2026 | Edição e arquivamento de categorias | Commit `feat: rename and archive product categories` no mesmo branch |
+| 16/12/2026 | Mudança de categoria do produto | Commit `feat: move products between categories` no mesmo branch |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -474,6 +474,7 @@ Basta recarregar a página: só a tela mudou. Não há migração de banco.
 
 ## Pendências observadas
 
+- O branch `feat/gestao-layout-compacto`, também de 16/12/2026, altera as mesmas telas da Gestão. Juntar os dois gera conflito em `admin.js`, `station-runtime.js` e `gestao.css`.
 - O aviso de cancelamento é só visual, sem som.
 - A atualização automática existe apenas em `/cozinha/`; a aba Cozinha de `/pdv/` precisa do botão Atualizar.
 - A tela de Caixa ainda carrega e lista todas as sessões já fechadas.
