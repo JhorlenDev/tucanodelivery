@@ -16,6 +16,7 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 | 16/12/2026 | Tela de Pedidos mais leve | Commit `perf: paginate and filter the orders screen on the server` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Adicionais pela Gestão | Commit `feat: manage product add-ons on the management screen` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Uma área por vez na tela completa | Commit `feat: show one area at a time on the full station` no mesmo branch, ainda não enviado ao GitHub |
+| 16/12/2026 | Adicionais e observação no carrinho | Commit `feat: show add-ons and notes in the cart` no mesmo branch, ainda não enviado ao GitHub |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -228,13 +229,30 @@ Antes, ao clicar em Pedidos, Cozinha, Caixa ou Cadastros, os produtos e o pedido
 
 Recarregar a página.
 
+## 16/12/2026 — Adicionais e observação no carrinho
+
+Antes, o carrinho mostrava só quantidade, nome e preço. Os adicionais e a observação só apareciam depois de registrar o pedido, então não dava para conferir com o cliente.
+
+### O que mudou
+
+- Cada item do carrinho lista os adicionais escolhidos, com o preço quando há cobrança ("/ un." se a quantidade não for 1), e a observação.
+- Vale para todas as telas de venda, inclusive `/atendimento/` no celular.
+- O que é enviado ao servidor não mudou.
+
+### Verificação
+
+- Roteiro automatizado no Firefox em `/pdv/` e em `/atendimento/` no celular: conteúdo das linhas, remoção de item e total do carrinho igual ao calculado pelo servidor.
+
+### Para atualizar
+
+Recarregar a página.
+
 ## Pendências observadas
 
 - O aviso de cancelamento é só visual, sem som.
 - A atualização automática existe apenas em `/cozinha/`; a aba Cozinha de `/pdv/` precisa do botão Atualizar.
 - A tela de Caixa ainda carrega e lista todas as sessões já fechadas.
 - O histórico de pedidos não tem filtro por data.
-- O carrinho não mostra os adicionais escolhidos antes de registrar o pedido (aparecem depois, nos detalhes e no ticket).
 - Os adicionais são por produto: para repetir os mesmos molhos em vários itens, é preciso cadastrar em cada um.
 - O caixa não calcula troco.
 - Para produção: o ambiente usa o servidor de desenvolvimento do Django, e as imagens enviadas não são servidas com `DEBUG` desligado.
