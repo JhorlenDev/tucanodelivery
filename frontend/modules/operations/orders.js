@@ -3,13 +3,30 @@ import {icon, withIcon} from "../ui.js";
 import {node} from "../dom.js";
 import {orderDate} from "../station-helpers.js";
 
+// A tela busca só a página exibida; filtro, busca e contadores ficam no servidor.
+const PAGE_SIZE = 30;
+
 export async function renderOrdersOperations(context) {
-  const {all, service, ops, action, execute, paymentPanel, showOrderDetails, refreshTabs, updateTableChoices, getBranch, getMode, isBusy, stationKey} = context;
-  const [tableList, initialOrders] = await Promise.all([all(service("tables/")), all(service("orders/"))]);
+  const {all, api, service, ops, action, execute, paymentPanel, showOrderDetails, refreshTabs, updateTableChoices, getBranch, getMode, isBusy, stationKey} = context;
+  const query = {status: "", search: "", page: 1};
+  const fetchPage = async () => {
+    const params = new URLSearchParams({ordering: "open_first", page_size: String(PAGE_SIZE), page: String(query.page)});
+    if (query.status) params.set("status", query.status);
+    if (query.search) params.set("search", query.search);
+    try {
+      return await Promise.all([api(service("orders/?" + params)), api(service("orders/summary/"))]);
+    } catch (error) {
+      // A lista pode encolher enquanto se está numa página adiante.
+      if (error.status !== 404 || query.page === 1) throw error;
+      query.page = 1;
+      return fetchPage();
+    }
+  };
+  const [tableList, [firstPage, firstSummary]] = await Promise.all([all(service("tables/")), fetchPage()]);
+  let page = firstPage, counts = firstSummary;
   context.setTables(tableList.filter(item => item.active));
   await refreshTabs();
   updateTableChoices();
-  let orders = initialOrders;
   const tables = context.getTables();
   const tabs = context.getTabs();
   const branch = getBranch();
@@ -44,6 +61,9 @@ export async function renderOrdersOperations(context) {
   search.type = "search";
   search.placeholder = "Buscar pedido, mesa ou operador";
   search.setAttribute("aria-label", "Buscar pedidos");
+  search.maxLength = 100;
+  const pager = node("nav", "", "order-pager");
+  pager.setAttribute("aria-label", "Páginas de pedidos");
   filter.setAttribute("aria-label", "Filtrar por situação");
   filter.append(new Option("Todas as situações", ""), ...Object.entries(orderStatusLabels).map(([value, label]) => new Option(label, value)));
   const statusNav = node("nav", "", "order-status-nav");
@@ -53,11 +73,8 @@ export async function renderOrdersOperations(context) {
   const renderStatusNav = () => {
     for (const button of statusNav.querySelectorAll("button")) {
       const value = button.dataset.status;
-      const count = value === "open"
-        ? orders.filter(order => ["pending", "preparing", "ready"].includes(order.production_status)).length
-        : value ? orders.filter(order => order.production_status === value).length : orders.length;
-      button.querySelector("span").textContent = String(count);
-      button.setAttribute("aria-pressed", String(filter.value === value));
+      button.querySelector("span").textContent = String(counts[value || "all"]);
+      button.setAttribute("aria-pressed", String(query.status === value));
     }
   };
   for (const [value, label] of statusOptions) {
@@ -65,31 +82,34 @@ export async function renderOrdersOperations(context) {
     button.type = "button";
     button.dataset.status = value;
     button.append(document.createTextNode(label), node("span", "0", "order-status-count"));
-    button.onclick = () => {
-      filter.value = value;
-      renderStatusNav();
-      renderOrders();
-    };
+    button.onclick = () => { filter.value = value; applyFilters(); };
     statusNav.append(button);
   }
 
+  const renderPager = () => {
+    const pages = Math.ceil(page.count / PAGE_SIZE);
+    pager.hidden = pages <= 1;
+    pager.replaceChildren();
+    if (pager.hidden) return;
+    const move = (label, target) => {
+      const button = node("button", label, "btn");
+      button.type = "button";
+      button.disabled = target < 1 || target > pages;
+      button.onclick = async () => { query.page = target; await reload(); list.scrollIntoView({block: "start"}); };
+      return button;
+    };
+    pager.append(move("Mais recentes", query.page - 1), node("span", `Página ${query.page} de ${pages} • ${page.count} pedidos`), move("Mais antigos", query.page + 1));
+  };
+
   const renderOrders = () => {
-    const query = search.value.trim().toLocaleLowerCase("pt-BR");
-    const visible = orders.filter(order =>
-      (!filter.value || (filter.value === "open" ? ["pending", "preparing", "ready"].includes(order.production_status) : order.production_status === filter.value)) &&
-      [order.id, orderNumber(order), order.number, order.table_name, order.account_label, order.created_by_name, modalityLabels[order.modality]]
-        .some(value => String(value || "").toLocaleLowerCase("pt-BR").includes(query))
-    ).sort((a, b) => {
-      const done = order => ["completed", "cancelled"].includes(order.production_status) ? 1 : 0;
-      return done(a) - done(b) || Date.parse(b.created_at) - Date.parse(a.created_at);
-    });
     list.replaceChildren();
     renderStatusNav();
-    if (!visible.length) {
-      list.append(node("p", orders.length ? "Nenhum pedido encontrado." : "Nenhum pedido enviado ainda.", "ops-empty"));
+    renderPager();
+    if (!page.results.length) {
+      list.append(node("p", counts.all ? "Nenhum pedido encontrado." : "Nenhum pedido enviado ainda.", "ops-empty"));
       return;
     }
-    for (const order of visible) {
+    for (const order of page.results) {
       const button = action("", () => showOrderDetails(order.id));
       button.className = "order-card";
       const info = node("span", "", "order-card-info");
@@ -104,6 +124,38 @@ export async function renderOrdersOperations(context) {
     }
   };
 
+  // Só a resposta do pedido mais recente vale; uma busca antiga não sobrescreve a nova.
+  let request = 0, loading = false;
+  const load = async () => {
+    const sequence = ++request;
+    loading = true;
+    try {
+      const [nextPage, nextSummary] = await fetchPage();
+      if (sequence !== request) return false;
+      page = nextPage;
+      counts = nextSummary;
+      return true;
+    } finally {
+      if (sequence === request) loading = false;
+    }
+  };
+  const reload = async () => {
+    renderStatusNav();
+    try {
+      if (await load()) renderOrders();
+    } catch {
+      // Melhor avisar do que mostrar o resultado do filtro anterior.
+      list.replaceChildren(node("p", "Não foi possível carregar os pedidos. Confira a conexão.", "ops-empty"));
+      pager.hidden = true;
+    }
+  };
+  const applyFilters = () => {
+    query.status = filter.value;
+    query.search = search.value.trim();
+    query.page = 1;
+    return reload();
+  };
+
   for (const tab of tabs) {
     const table = tables.find(item => item.id === tab.table);
     const name = `${table?.name || "Conta sem mesa"}${tab.label ? ` • ${tab.label}` : ""}`;
@@ -115,37 +167,29 @@ export async function renderOrdersOperations(context) {
       else {
         search.value = table?.name || "";
         filter.value = "";
-        renderOrders();
-        list.scrollIntoView({behavior: "smooth", block: "start"});
+        applyFilters().then(() => list.scrollIntoView({behavior: "smooth", block: "start"}));
       }
     };
     tableCards.append(card);
   }
 
   filters.append(search, filter);
-  ops.append(statusNav, filters, list);
-  search.oninput = renderOrders;
-  filter.onchange = () => { renderStatusNav(); renderOrders(); };
+  ops.append(statusNav, filters, list, pager);
+  let typing;
+  search.oninput = () => { clearTimeout(typing); typing = setTimeout(applyFilters, 300); };
+  filter.onchange = () => { applyFilters(); };
   renderOrders();
 
-  let refreshing = false;
   const timer = setInterval(async () => {
     if (!list.isConnected || getBranch() !== branch || getMode() !== "orders") {
       clearInterval(timer);
       return;
     }
-    if (document.visibilityState !== "visible" || isBusy() || refreshing || !list.getClientRects().length) return;
-    refreshing = true;
+    if (document.visibilityState !== "visible" || isBusy() || loading || !list.getClientRects().length) return;
     try {
-      const latest = await all(service("orders/"));
-      if (list.isConnected && getBranch() === branch && getMode() === "orders") {
-        orders = latest;
-        renderOrders();
-      }
+      if (await load() && list.isConnected && getBranch() === branch && getMode() === "orders") renderOrders();
     } catch {
       // A atualização automática é oportunista; a tela mantém os dados atuais.
-    } finally {
-      refreshing = false;
     }
   }, 15000);
 }

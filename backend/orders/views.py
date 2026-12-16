@@ -13,6 +13,10 @@ from tenants.models import Membership
 from .models import ServiceTable, Tab, Order
 from .serializers import TableSerializer, OpenTabSerializer, TabSerializer, OrderInput, OrderSerializer, CancelInput
 from .services import open_tab, create_order, cancel_order, SELL_ROLES
+from .search import search_orders
+
+# Pedidos que ainda dependem de alguma ação.
+OPEN_STATES = [Order.Production.PENDING, Order.Production.PREPARING, Order.Production.READY]
 
 class Pagination(PageNumberPagination):
     page_size = 50
@@ -46,7 +50,13 @@ class TabList(BranchMixin, generics.ListCreateAPIView):
     serializer_class = TabSerializer
     def get_queryset(self):
         self.require_roles(SELL_ROLES)
-        return Tab.objects.filter(branch=self.branch).order_by("-opened_at", "pk")
+        queryset = Tab.objects.filter(branch=self.branch)
+        state = self.request.query_params.get("status")
+        if state:
+            if state not in Tab.Status.values:
+                raise ValidationError({"status": "Situação inválida."})
+            queryset = queryset.filter(status=state)
+        return queryset.order_by("-opened_at", "pk")
 
     def create(self, request, *args, **kwargs):
         self.require_roles(SELL_ROLES)
@@ -62,7 +72,18 @@ class OrderList(BranchMixin, generics.ListCreateAPIView):
     serializer_class = OrderSerializer
     def get_queryset(self):
         self.require_roles(SELL_ROLES)
-        return Order.objects.filter(branch=self.branch).select_related("created_by", "completed_by", "cancelled_by", "branch__company", "tab__table").prefetch_related("items").order_by("-created_at", "pk")
+        queryset = Order.objects.filter(branch=self.branch).select_related("created_by", "completed_by", "cancelled_by", "branch__company", "tab__table").prefetch_related("items")
+        params = self.request.query_params
+        state = params.get("status")
+        if state:
+            if state != "open" and state not in Order.Production.values:
+                raise ValidationError({"status": "Situação inválida."})
+            queryset = queryset.filter(production_status__in=OPEN_STATES if state == "open" else [state])
+        queryset = search_orders(queryset, params.get("search", ""))
+        ordering = ["-created_at", "pk"]
+        if params.get("ordering") == "open_first":
+            ordering.insert(0, models.Case(models.When(production_status__in=OPEN_STATES, then=0), default=1, output_field=models.IntegerField()))
+        return queryset.order_by(*ordering)
 
     def create(self, request, *args, **kwargs):
         self.require_roles(SELL_ROLES)
@@ -73,6 +94,16 @@ class OrderList(BranchMixin, generics.ListCreateAPIView):
         except DjangoValidationError as exc:
             raise ValidationError(exc.messages)
         return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+class OrderSummary(BranchMixin, generics.GenericAPIView):
+    """Quantidade de pedidos por situação, para os contadores da tela."""
+
+    def get(self, request, *args, **kwargs):
+        self.require_roles(SELL_ROLES)
+        rows = Order.objects.filter(branch=self.branch).values("production_status").annotate(total=models.Count("pk"))
+        counts = dict.fromkeys(Order.Production.values, 0)
+        counts.update({row["production_status"]: row["total"] for row in rows})
+        return Response({**counts, "open": sum(counts[state] for state in OPEN_STATES), "all": sum(counts.values())})
 
 class OrderDetail(BranchMixin, generics.RetrieveAPIView):
     serializer_class = OrderSerializer

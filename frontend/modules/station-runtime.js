@@ -59,7 +59,7 @@ async function loadBranch() {
   const activeRoles=rolesFor(branch);document.querySelectorAll("#ops-nav button[data-mode]").forEach(button=>{const allowed=button.dataset.roles.split(",").some(role=>activeRoles.includes(role));const stationModes=stationKey==="caixa"?["cash","orders"]:station.mode?[station.mode]:null;button.hidden=!allowed||(stationModes&&!stationModes.includes(button.dataset.mode));});
   busy=true; renderCart();
   try {
-    const [cats,ps,gs,os,ts,tableList]=await Promise.all(["categories/","products/","option-groups/","options/"].map(x=>all(catalog(x))).concat(all(service("tabs/")).catch(e=>{if(e.status===403)return [];throw e;}),all(service("tables/"))));
+    const [cats,ps,gs,os,ts,tableList]=await Promise.all(["categories/","products/","option-groups/","options/"].map(x=>all(catalog(x))).concat(all(service("tabs/?status=open")).catch(e=>{if(e.status===403)return [];throw e;}),all(service("tables/"))));
     if(token!==generation) return;
     const active=cats.filter(x=>x.active); categories=active; const ids=new Set(active.map(x=>x.id));
     products=ps.filter(x=>x.active&&ids.has(x.category)); groups=gs.filter(x=>x.active); options=os.filter(x=>x.active); tabs=ts.filter(x=>x.status==="open");tables=tableList.filter(x=>x.active);
@@ -78,7 +78,7 @@ async function refreshCatalog(manual=false){
  if(!branch||!access||!canUseStation(branch)||busy||pending||catalogRefreshing||document.querySelector("dialog[open]")){if(manual)catalogNotice("Feche a janela ou finalize a operação para atualizar.",true,true);return;}
  const currentBranch=branch,token=generation,saleArea=$("sale-area"),startedAt=performance.now();catalogRefreshing=true;saleArea.classList.add("catalog-refreshing");saleArea.setAttribute("aria-busy","true");if(manual)catalogNotice("Atualizando cardápio…");
  try{
-  const [cats,ps,gs,os,ts,tableList,branchData]=await Promise.all(["categories/","products/","option-groups/","options/"].map(x=>all(catalog(x))).concat(all(service("tabs/")).catch(e=>{if(e.status===403)return [];throw e;}),all(service("tables/")),api("/api/v1/branches/"+currentBranch+"/")));
+  const [cats,ps,gs,os,ts,tableList,branchData]=await Promise.all(["categories/","products/","option-groups/","options/"].map(x=>all(catalog(x))).concat(all(service("tabs/?status=open")).catch(e=>{if(e.status===403)return [];throw e;}),all(service("tables/")),api("/api/v1/branches/"+currentBranch+"/")));
   if(manual){const remaining=300-(performance.now()-startedAt);if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));}
   if(token!==generation||branch!==currentBranch||busy||pending||document.querySelector("dialog[open]")){if(manual)catalogNotice("Atualização adiada. Tente novamente.",true,true);return;}
   const selectedCategory=$("category").value,currentTab=$("tab").value;categories=cats.filter(x=>x.active);const ids=new Set(categories.map(x=>x.id));products=ps.filter(x=>x.active&&ids.has(x.category));groups=gs.filter(x=>x.active);options=os.filter(x=>x.active);tabs=ts.filter(x=>x.status==="open");tables=tableList.filter(x=>x.active);const branchIndex=branchesInfo.findIndex(item=>item.id===currentBranch);if(branchIndex!==-1){branchesInfo[branchIndex]=branchData;renderStoreContext();}
@@ -178,7 +178,7 @@ async function showOrderDetails(id){
 }
 const buildTicket=buildOrderTicket;
 function printOrder(order){return printOrderBase(order,buildTicket);}
-async function refreshTabs(){tabs=(await all(service("tabs/"))).filter(t=>t.status==="open");const current=$("tab").value;selectItems($("tab"),tabs,"Sem comanda",describe);if(tabs.some(t=>t.id===current))$("tab").value=current;}
+async function refreshTabs(){tabs=(await all(service("tabs/?status=open"))).filter(t=>t.status==="open");const current=$("tab").value;selectItems($("tab"),tabs,"Sem comanda",describe);if(tabs.some(t=>t.id===current))$("tab").value=current;}
 function updateTableChoices(){const select=$("table-choice");if(!select)return;const current=select.value,items=[];for(const table of tables){const accounts=tabs.filter(t=>t.table===table.id);if(accounts.length>1){for(const account of accounts)items.push({id:"account:"+account.id,name:table.name+" • "+(account.label||account.id.slice(0,8))});}else items.push({id:"table:"+table.id,name:table.name+(accounts.length?" • conta aberta":" • nova conta")});}selectItems(select,items,"Selecione a mesa",x=>x.name);if(items.some(x=>x.id===current))select.value=current;}
 function kitchenHistorySuffix(){const [year,month,day]=kitchenCompletionDate.split("-").map(Number),start=new Date(year,month-1,day),end=new Date(year,month-1,day+1),params=new URLSearchParams({history:"1",completed_from:start.toISOString(),completed_to:end.toISOString()});return "?"+params;}
 async function showOps(mode){
@@ -190,7 +190,7 @@ async function showOps(mode){
   kitchen={queue:active||completed,completedToday:completed,cancelled};
  }
  opMode=mode;document.querySelectorAll("#ops-nav button").forEach(button=>button.classList.toggle("active",button.dataset.mode===mode));ops.replaceChildren();const path=service;const heading=node("h2",({orders:"Pedidos e contas",kitchen:"Cozinha",cash:"Caixa",admin:"Catálogo e terminais"})[mode]);if(!(stationKey==="cozinha"&&mode==="kitchen"))ops.append(heading);
- if(mode==="orders")await renderOrdersOperations({all,service,ops,action,execute,paymentPanel,showOrderDetails,refreshTabs,updateTableChoices,getBranch:()=>branch,getMode:()=>opMode,isBusy:()=>busy||opBusy,stationKey,setTables:value=>{tables=value;},getTables:()=>tables,getTabs:()=>tabs,rolesFor});
+ if(mode==="orders")await renderOrdersOperations({all,api,service,ops,action,execute,paymentPanel,showOrderDetails,refreshTabs,updateTableChoices,getBranch:()=>branch,getMode:()=>opMode,isBusy:()=>busy||opBusy,stationKey,setTables:value=>{tables=value;},getTables:()=>tables,getTabs:()=>tabs,rolesFor});
  if(mode==="kitchen")await renderKitchenOperations({...kitchen,ops,opsMsg,action,api,service,buildTicket,showOps,rolesFor,branch,getFilter:()=>kitchenFilter,setFilter:value=>{kitchenFilter=value;},getModalityFilter:()=>kitchenModalityFilter,setModalityFilter:value=>{kitchenModalityFilter=value;},getCompletionDate:()=>kitchenCompletionDate,setCompletionDate:value=>{kitchenCompletionDate=value;}});
  if(mode==="cash")await renderCashOperations({all,api,service,ops,action,form,showOps,cashPanel});
  if(mode==="admin")await renderAdminOperations({all,api,service,catalog,branch,branchesInfo,rolesFor,ops,opsMsg,action,form,renderStoreContext,showOps,showProductEditor});

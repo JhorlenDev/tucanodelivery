@@ -26,3 +26,10 @@
 - Pix e cartão são apenas registrados: o sistema não devolve o dinheiro.
 - Conta de mesa encerrada não aceita estorno.
 - API: `POST /api/v1/service/<filial>/payments/<pagamento>/reversals/` com `key`, `amount`, `reason` e `cash_session_id` (obrigatório em dinheiro).
+
+## Lista de pedidos
+- A tela mostra 30 por página, com os pedidos em aberto primeiro. Filtro, busca e contadores são feitos no servidor.
+- `GET /api/v1/service/<filial>/orders/` aceita `status` (`open` ou uma situação), `search`, `ordering=open_first`, `page` e `page_size`. Sem esses parâmetros, o comportamento é o anterior.
+- `search` procura no número, mesa, nome da conta, operador e tipo de atendimento.
+- `GET /api/v1/service/<filial>/orders/summary/` devolve a quantidade de pedidos por situação.
+- `GET /api/v1/service/<filial>/tabs/?status=open` devolve só as contas abertas.

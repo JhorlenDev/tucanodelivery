@@ -10,3 +10,5 @@ button:disabled{cursor:not-allowed}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .status-success{background:#dff5e9;color:#146342}
 #ops-body .order-detail-actions+form{margin-top:12px}
+.order-pager{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:12px}
+.order-pager[hidden]{display:none}

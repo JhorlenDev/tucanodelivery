@@ -13,6 +13,7 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 | 16/12/2026 | Correções de uso e segurança | Commit `fix: harden login and cash payments, readable errors and quantities` no branch `fix/correcoes-pequenas`, ainda não enviado ao GitHub |
 | 16/12/2026 | Cancelamento de pedido e estorno | Commit `feat: cancel orders and reverse payments` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Aviso de cancelamento na cozinha | Commit `feat: warn the kitchen about cancelled orders` no mesmo branch, ainda não enviado ao GitHub |
+| 16/12/2026 | Tela de Pedidos mais leve | Commit `perf: paginate and filter the orders screen on the server` no mesmo branch, ainda não enviado ao GitHub |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -131,12 +132,50 @@ A atualização automática da cozinha **parava** depois de um clique num botão
 
 `docker compose up -d --build`. Não há migração de banco.
 
+## 16/12/2026 — Tela de Pedidos mais leve
+
+Antes, a tela baixava o histórico inteiro de pedidos ao abrir e de novo a cada 15 segundos, e as contas abertas vinham junto com todas as já encerradas. O custo crescia a cada dia de uso.
+
+### O que mudou
+
+- A tela busca só a página exibida (30 pedidos), com os pedidos em aberto primeiro, e tem os botões **Mais recentes** e **Mais antigos**.
+- Filtro por etapa, busca e contadores passaram para o servidor. A busca continua alcançando todo o histórico.
+- Contas abertas: a API devolve só as abertas.
+- A busca deixou de casar com o código interno dos pedidos que têm número, o que trazia resultados sem relação.
+
+### Medição
+
+Cópia temporária com 2.000 pedidos, no mesmo computador. Cada atualização da tela de Pedidos:
+
+| | Requisições | Dados | Tempo |
+| --- | --- | --- | --- |
+| Antes | 40 | 1.478 kB | cerca de 4,6 s |
+| Agora | 2 | 22 kB | cerca de 0,15 s |
+
+Com 400 contas já encerradas, a lista de contas passou de 9 requisições (66 kB) para 1.
+
+### Para a equipe técnica
+
+- Novos parâmetros em `orders/` (`status`, `search`, `ordering=open_first`) e em `tabs/` (`status`). Sem eles, as respostas não mudam.
+- Novo `GET /api/v1/service/<filial>/orders/summary/`.
+- Busca em `backend/orders/search.py`. Ela não usa índice de texto: com um histórico muito grande, vale medir de novo.
+
+### Verificação
+
+- 123 testes automatizados passando (9 novos), incluindo um que garante que a quantidade de consultas ao banco não cresce com o número de pedidos.
+- Roteiro automatizado no Firefox com 2.000 pedidos: contadores, páginas, busca, filtro, atualização automática, contas abertas e tela de celular. Os roteiros de cancelamento e estorno foram repetidos.
+
+### Para atualizar
+
+`docker compose up -d --build`. Não há migração de banco.
+
 ## Pendências observadas
 
 - O aviso de cancelamento é só visual, sem som.
 - A atualização automática existe apenas em `/cozinha/`; a aba Cozinha de `/pdv/` precisa do botão Atualizar.
 - Em `/pdv/`, os filtros da cozinha aparecem sem estilo (o CSS só vale em `/cozinha/`).
-- A tela de Pedidos baixa o histórico inteiro a cada 15 segundos.
+- A tela de Caixa ainda carrega e lista todas as sessões já fechadas.
+- O histórico de pedidos não tem filtro por data.
 - A Gestão não cadastra adicionais (só pela API).
 - O caixa não calcula troco.
 - Para produção: o ambiente usa o servidor de desenvolvimento do Django, e as imagens enviadas não são servidas com `DEBUG` desligado.
