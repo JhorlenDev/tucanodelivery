@@ -66,6 +66,39 @@ class CategoryEditingTests(TestCase):
         }, format="json")
         self.assertEqual(response.status_code, 400)
 
+    def move(self, category, **extra):
+        url = f"/api/v1/catalog/{self.branch.pk}/products/{self.product.pk}/"
+        return self.patch(url, category=str(category.pk), **extra)
+
+    def test_product_moves_to_another_category(self):
+        target = Category.objects.create(company=self.branch.company, name="Sobremesas")
+        self.sell()
+        response = self.move(target)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(str(response.data["category"]), str(target.pk))
+        # A venda anterior não muda, e o produto segue vendável.
+        orders = self.client.get(f"/api/v1/service/{self.branch.pk}/orders/").data["results"]
+        self.assertEqual([item["product_name"] for item in orders[0]["items"]], ["Suco"])
+        self.assertEqual(self.sell().status_code, 201)
+
+    def test_product_cannot_move_to_archived_or_foreign_category(self):
+        archived = Category.objects.create(company=self.branch.company, name="Antigas", active=False)
+        foreign = Category.objects.create(company=self.other.company, name="Alheia")
+        for target in (archived, foreign):
+            self.assertEqual(self.move(target).status_code, 400, target.name)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.category, self.category)
+
+    def test_moving_out_of_an_archived_category_puts_the_product_back_on_sale(self):
+        target = Category.objects.create(company=self.branch.company, name="Sobremesas")
+        self.patch(active=False)
+        url = f"/api/v1/catalog/{self.branch.pk}/products/{self.product.pk}/"
+        # Sem trocar de categoria, o resto continua editável.
+        self.assertEqual(self.patch(url, price="8.00").status_code, 200)
+        self.assertEqual(self.sell().status_code, 400)
+        self.assertEqual(self.move(target).status_code, 200)
+        self.assertEqual(self.sell().status_code, 201)
+
     def test_only_management_changes_categories(self):
         for username, role, expected in (("gerente", Membership.Role.MANAGER, 200), ("caixa", Membership.Role.CASHIER, 403),
                                          ("atendente", Membership.Role.ATTENDANT, 403), ("cozinha", Membership.Role.KITCHEN, 403)):

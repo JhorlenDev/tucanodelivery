@@ -108,3 +108,9 @@ body.station-compact .admin-workspace .category-card form,.admin-workspace .cate
 #ops-body .named-list form .btn{grid-column:auto;min-height:42px}
 .admin-workspace .admin-grid:has(>.structure-card){grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:850px){.admin-workspace .admin-grid:has(>.structure-card){grid-template-columns:minmax(0,1fr)}}
+
+/* Editar produto: duas colunas, para os campos não se espremerem numa linha só. */
+#ops-body>.product-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:760px}
+#ops-body>.product-editor input,#ops-body>.product-editor select{width:100%}
+#ops-body>.product-editor .btn{grid-column:1/-1;justify-self:start}
+@media(max-width:760px){#ops-body>.product-editor{grid-template-columns:minmax(0,1fr)}#ops-body>.product-editor .btn{justify-self:stretch}}

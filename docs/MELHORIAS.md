@@ -23,6 +23,7 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 | 16/12/2026 | A receber no relatório | Commit `feat: show outstanding balances on the sales report` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Edição e desativação de mesas e terminais | Commit `feat: edit and disable tables and cash terminals` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Edição e arquivamento de categorias | Commit `feat: rename and archive product categories` no mesmo branch, ainda não enviado ao GitHub |
+| 16/12/2026 | Mudança de categoria do produto | Commit `feat: move products between categories` no mesmo branch, ainda não enviado ao GitHub |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -451,6 +452,26 @@ No `/pdv/`, a **Venda** continuava com o cardápio antigo depois de uma alteraç
 
 `docker compose up -d --build`. Não há migração de banco.
 
+## 16/12/2026 — Mudança de categoria do produto
+
+Um produto cadastrado na categoria errada não podia ser movido pela tela.
+
+### O que mudou
+
+- **Editar** um produto agora tem o campo **Categoria**, com as categorias ativas.
+- Se a categoria atual está arquivada, ela aparece marcada e a tela avisa que o produto está fora da venda. Mover para uma ativa o coloca de volta.
+- Vendas anteriores não mudam.
+- O formulário de edição passou a ter duas colunas no computador: com o novo campo, ficava tudo espremido numa linha.
+
+### Verificação
+
+- 178 testes automatizados passando (3 novos): troca de categoria, destino arquivado ou de outra empresa e saída de uma categoria arquivada.
+- Roteiro automatizado no Firefox em `/gestao/` (computador e celular) e `/pdv/`, incluindo a troca junto com o envio de uma foto.
+
+### Para atualizar
+
+Basta recarregar a página: só a tela mudou. Não há migração de banco.
+
 ## Pendências observadas
 
 - O aviso de cancelamento é só visual, sem som.
@@ -463,4 +484,3 @@ No `/pdv/`, a **Venda** continuava com o cardápio antigo depois de uma alteraç
 - Quem não é da gestão não troca a própria senha.
 - O relatório mostra um dia por vez, sem exportar ou imprimir.
 - Para receber uma conta listada no relatório, é preciso ir até Pedidos.
-- Não dá para mudar um produto de categoria pela tela.
