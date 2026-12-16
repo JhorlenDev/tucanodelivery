@@ -71,3 +71,10 @@ body.station-compact .admin-workspace .admin-dialog form{padding:0;border:0;back
  .admin-workspace .admin-dialog{padding:14px}
 }
 @media(max-width:380px){.admin-toolbar{flex-wrap:wrap}.admin-search{flex-basis:100%;max-width:none}.admin-row-actions{flex-wrap:wrap;justify-content:flex-end}.admin-row-actions .btn{padding-inline:7px}}
+
+/* Ações compactas dos produtos, com alvo de toque e foco visível. */
+.admin-workspace .product-row .admin-icon-action{display:grid;place-items:center;width:38px;min-width:38px;height:38px;padding:0;flex:0 0 auto}
+.admin-icon-action .icon{width:17px;height:17px}
+.admin-icon-action:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.admin-workspace .product-row .admin-row-actions{flex-wrap:nowrap}
+@media(max-width:760px){.admin-workspace .product-row .admin-icon-action{width:44px;min-width:44px;height:44px}}
