@@ -13,6 +13,7 @@ class Category(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="categories")
     name = models.CharField(max_length=120)
+    icon = models.CharField(max_length=32, blank=True, default="")
     active = models.BooleanField(default=True)
 
     class Meta:

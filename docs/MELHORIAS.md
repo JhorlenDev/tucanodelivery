@@ -24,6 +24,7 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 | 16/12/2026 | Edição e desativação de mesas e terminais | Commit `feat: edit and disable tables and cash terminals` no mesmo branch |
 | 16/12/2026 | Edição e arquivamento de categorias | Commit `feat: rename and archive product categories` no mesmo branch |
 | 16/12/2026 | Mudança de categoria do produto | Commit `feat: move products between categories` no mesmo branch |
+| 16/12/2026 | Junção com o novo layout da Gestão | Commit `merge: combine the compact management layout with the operation features` no mesmo branch |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -472,9 +473,44 @@ Um produto cadastrado na categoria errada não podia ser movido pela tela.
 
 Basta recarregar a página: só a tela mudou. Não há migração de banco.
 
+## 16/12/2026 — Junção com o novo layout da Gestão
+
+O branch `feat/gestao-layout-compacto` (Jhorlen Dev) reorganizou a Gestão enquanto as melhorias acima eram feitas. Os dois foram juntados em `melhorias/operacao`, até o commit `86ae77f` daquele branch.
+
+### O que ficou
+
+- **Do outro branch:** abas (Produtos, Categorias, Mesas, Terminais, Equipe, Filial), cadastro e edição em janela, busca, filtro por categoria, botões com ícone e ícones de categoria (na Gestão, na venda e no atendimento).
+- **Deste branch:** adicionais, arquivamento de categorias, mudança de categoria do produto, edição e desativação de mesas e terminais e gestão da equipe, agora dentro do novo layout.
+
+### Decisões na junção
+
+- O botão **Adicionais** continua por escrito, com a quantidade de grupos.
+- Categorias: a janela de editar (nome e ícone) é a do outro branch; arquivar, reativar e a contagem de produtos são deste.
+- Mesas e terminais continuam com edição na própria linha.
+- A busca considera o nome e os detalhes de cada linha, não o texto dos botões.
+
+### Ajustes necessários
+
+- A janela de editar produto ficava sem margem interna (o mesmo acontece no branch original).
+- No celular, o botão Adicionais somado aos ícones cortava o nome do produto. Sem espaço, os botões agora descem para a linha de baixo.
+
+### Verificação
+
+- 182 testes automatizados passando (178 deste branch e 4 do outro), sem migração pendente.
+- Roteiros automatizados no Firefox em `/gestao/`, `/pdv/`, `/atendimento/` e `/cozinha/`, no computador e no celular.
+
+### Para atualizar
+
+```bash
+docker compose up -d --build api
+docker compose exec api python manage.py migrate
+```
+
+Há duas migrações novas (`catalog.0004` e `catalog.0005`, campo `icon` da categoria) e um arquivo novo na lista de arquivos servidos, por isso a API precisa ser reconstruída.
+
 ## Pendências observadas
 
-- O branch `feat/gestao-layout-compacto`, também de 16/12/2026, altera as mesmas telas da Gestão. Juntar os dois gera conflito em `admin.js`, `station-runtime.js` e `gestao.css`.
+- No celular, depois de salvar algo na Gestão, a faixa de abas volta ao começo e a aba atual pode ficar fora da vista.
 - O aviso de cancelamento é só visual, sem som.
 - A atualização automática existe apenas em `/cozinha/`; a aba Cozinha de `/pdv/` precisa do botão Atualizar.
 - A tela de Caixa ainda carrega e lista todas as sessões já fechadas.

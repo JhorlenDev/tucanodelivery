@@ -1,4 +1,7 @@
 import {node,selectItems} from "./dom.js";
+import {icon} from "./ui.js";
+// Botão só com ícone; o nome da ação fica para o leitor de tela e para a dica ao passar o mouse.
+export function iconAction(button,glyph,label){button.replaceChildren(icon(glyph));button.title=label;button.setAttribute("aria-label",label);button.classList.add("admin-icon-action");return button;}
 export function field(name,type="text",value=""){const label=node("label",name),input=document.createElement("input");input.type=type;input.value=value;input.required=true;if(type==="number"){input.step="0.01";input.min="0";}label.append(input);return {label,input};}
 export function pick(name,items,caption){const label=node("label",name),input=document.createElement("select");input.required=true;selectItems(input,items,caption||"Selecione",x=>x.name);label.append(input);return {label,input};}
 export function row(...children){const el=node("div","","line");el.append(...children);return el;}

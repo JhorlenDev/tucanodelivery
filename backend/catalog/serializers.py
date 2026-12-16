@@ -1,10 +1,11 @@
 from rest_framework import serializers
 from .models import Category, Product
+from .icons import CATEGORY_ICON_IDS
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
-        fields = ("id", "name", "active")
+        fields = ("id", "name", "icon", "active")
 
     def validate_name(self, value):
         company = self.context["view"].branch.company
@@ -13,6 +14,11 @@ class CategorySerializer(serializers.ModelSerializer):
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
             raise serializers.ValidationError("Categoria já cadastrada.")
+        return value
+
+    def validate_icon(self, value):
+        if value and value not in CATEGORY_ICON_IDS:
+            raise serializers.ValidationError("Ícone de categoria inválido.")
         return value
 
 class ProductSerializer(serializers.ModelSerializer):
