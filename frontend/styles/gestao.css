@@ -82,3 +82,5 @@ body.station-compact .admin-workspace .admin-dialog form{padding:0;border:0;back
 .admin-toolbar .admin-category-filter{flex:0 1 220px;min-width:0;width:auto;min-height:40px;padding:8px 10px;border:1px solid #d6e2df;border-radius:9px;background:#fff;color:var(--ink);font-size:13px}
 .admin-entity-list > [hidden]{display:none!important}
 @media(max-width:600px){.admin-toolbar:has(.admin-category-filter){display:grid;grid-template-columns:minmax(0,1fr) auto}.admin-toolbar:has(.admin-category-filter) .admin-search{grid-column:1/-1;max-width:none;margin:0}.admin-toolbar .admin-category-filter{width:100%;min-height:44px}}
+
+.admin-editor-footer{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:8px}.admin-editor-footer .btn{width:auto;min-height:42px}.admin-dialog .ops-help{margin:0 0 12px;font-size:13px}
