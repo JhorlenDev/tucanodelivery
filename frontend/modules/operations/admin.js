@@ -3,7 +3,7 @@ import {node} from "../dom.js";
 import {field, pick} from "../station-helpers.js";
 import {showActionSuccess} from "../feedback.js";
 import {renderTeamList} from "./team.js";
-import {pointKinds, renderServicePoints} from "./service-points.js";
+import {listKinds, renderNamedList} from "./named-list.js";
 
 let activeAdminTab = "catalog";
 
@@ -14,10 +14,11 @@ export async function renderAdminOperations(context) {
     all(catalog("products/")),
     all(catalog("option-groups/")),
     all(`/api/v1/branches/${branch}/team/`),
-    all(service(pointKinds.table.path)),
-    all(service(pointKinds.terminal.path)),
+    all(service(listKinds.table.path)),
+    all(service(listKinds.terminal.path)),
   ]);
   const currentBranch = branchesInfo.find(item => item.id === branch);
+  const activeCategories = categories.filter(item => item.active).length;
   const hero = node("section", "", "station-hero admin-hero");
   const heroCopy = node("div", "", "station-hero-copy");
   heroCopy.append(
@@ -26,7 +27,7 @@ export async function renderAdminOperations(context) {
     node("p", [currentBranch?.name, currentBranch?.city, "Central de gestão"].filter(Boolean).join(" • ")),
   );
   const heroStats = node("div", "", "station-hero-stats");
-  for (const [value, label] of [[products.length, "produtos"], [categories.length, "categorias"], [membersList.filter(item => item.active).length, "pessoas ativas"]]) {
+  for (const [value, label] of [[products.length, "produtos"], [activeCategories, activeCategories === 1 ? "categoria" : "categorias"], [membersList.filter(item => item.active).length, "pessoas ativas"]]) {
     const stat = node("div", "", "station-hero-stat");
     stat.append(node("strong", String(value)), node("span", label));
     heroStats.append(stat);
@@ -98,14 +99,19 @@ export async function renderAdminOperations(context) {
     opsMsg.textContent = "Dados da empresa e da filial salvos.";
   }));
 
-  const categoryCard = section("Categorias", "Organize os produtos do cardápio.", panels.catalog);
-  const name = field("Nome da categoria");
-  categoryCard.append(form([name], "Criar categoria", async () => {
-    await api(catalog("categories/"), "POST", {name: name.input.value, active: true});
-    showActionSuccess("Categoria criada", "Cadastro salvo");
-    await showOps("admin");
+  const categoryCard = section("Categorias", "Organize os produtos do cardápio. Arquivar tira da venda todos os produtos da categoria.", panels.catalog);
+  categoryCard.classList.add("category-card");
+  const productsOf = category => products.filter(item => item.category === category.id);
+  const count = total => `${total} ${total === 1 ? "produto" : "produtos"}`;
+  categoryCard.append(...renderNamedList({
+    kind: "category", items: categories, url: catalog, api, action, form, reload: () => showOps("admin"),
+    detail: category => count(productsOf(category).length) + (category.active ? "" : " • Arquivada"),
+    question: category => {
+      const onSale = productsOf(category).filter(item => item.active).length;
+      if (!onSale) return `Arquivar ${category.name}?`;
+      return `Arquivar ${category.name}? ${count(onSale)} ${onSale === 1 ? "sairá" : "sairão"} da venda até a categoria ser reativada.`;
+    },
   }));
-  categoryCard.append(node("p", categories.length ? categories.map(item => item.name).join(" • ") : "Nenhuma categoria cadastrada.", "admin-summary"));
 
   const productCard = section("Produtos", "Cadastre produtos, atualize preços e controle a disponibilidade.", panels.catalog);
   const category = pick("Categoria", categories.filter(item => item.active));
@@ -134,6 +140,7 @@ export async function renderAdminOperations(context) {
   }));
   productCard.append(node("p", `${products.length} ${products.length === 1 ? "produto cadastrado" : "produtos cadastrados"}.`, "admin-summary"));
   const productsList = node("div", "", "admin-entity-list product-list");
+  const archivedCategories = new Set(categories.filter(item => !item.active).map(item => item.id));
   for (const item of products) {
     const line = node("div", "", "admin-entity-row product-row");
     const visual = node("div", item.name.charAt(0), "admin-product-thumb");
@@ -146,7 +153,8 @@ export async function renderAdminOperations(context) {
       visual.append(image);
     }
     const info = node("div", "", "station-row-info");
-    info.append(node("strong", item.name), node("small", `${money(item.price)}${item.active ? " • Disponível" : " • Indisponível"}`));
+    const availability = !item.active ? "Indisponível" : archivedCategories.has(item.category) ? "Fora da venda: categoria arquivada" : "Disponível";
+    info.append(node("strong", item.name), node("small", `${money(item.price)} • ${availability}`));
     const controls = node("div", "", "admin-row-actions");
     const groupCount = optionGroups.filter(group => group.product === item.id && group.active).length;
     controls.append(
@@ -171,8 +179,8 @@ export async function renderAdminOperations(context) {
     ["terminal", "Terminais de caixa", "Terminal desativado não abre caixa, e o histórico é mantido.", terminals],
   ]) {
     const card = section(title, description, panels.structure);
-    card.classList.add("point-card");
-    card.append(...renderServicePoints({kind, points, api, service, action, form, reload: () => showOps("admin")}));
+    card.classList.add("structure-card");
+    card.append(...renderNamedList({kind, items: points, url: service, api, action, form, reload: () => showOps("admin")}));
   }
 
   const team = section("Equipe", "Cada funcionário usa seu próprio acesso. O nome aparece nos pedidos registrados.", panels.team, true);

@@ -97,14 +97,14 @@ body.station-compact .admin-workspace .admin-card form{display:grid;grid-templat
 .inline-edit-title{font-size:12px;color:var(--ink)}
 @media (max-width:850px){.admin-workspace .member-list{grid-template-columns:minmax(0,1fr)}}
 
-/* Estrutura: mesas e terminais lado a lado, cada um com sua lista. */
-.admin-workspace .admin-grid:has(>.point-card){grid-template-columns:repeat(2,minmax(0,1fr))}
-body.station-compact .admin-workspace .point-card form,.admin-workspace .point-card form{grid-template-columns:minmax(0,1fr)}
-.point-row{flex-wrap:wrap}
-.point-row .station-row-info{flex:1 1 120px}
-.point-row .admin-row-actions{width:auto;margin-left:auto;padding-left:0}
-.point-row.is-archived .station-row-info{opacity:.55}
-#ops-body .point-list form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0;padding:12px;border:1px solid #cfe0db;border-radius:11px;background:#f7f9f8}
-#ops-body .point-list form input{width:100%;min-height:42px;margin-top:5px}
-#ops-body .point-list form .btn{grid-column:auto;min-height:42px}
-@media(max-width:850px){.admin-workspace .admin-grid:has(>.point-card){grid-template-columns:minmax(0,1fr)}}
+/* Listas com editar e arquivar: categorias, mesas e terminais. */
+.named-row{flex-wrap:wrap}
+.named-row .station-row-info{flex:1 1 110px}
+.named-row .admin-row-actions{width:auto;margin-left:auto;padding-left:0}
+.named-row.is-archived .station-row-info{opacity:.55}
+body.station-compact .admin-workspace .category-card form,.admin-workspace .category-card form,body.station-compact .admin-workspace .structure-card form,.admin-workspace .structure-card form{grid-template-columns:minmax(0,1fr)}
+#ops-body .named-list form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0;padding:12px;border:1px solid #cfe0db;border-radius:11px;background:#f7f9f8}
+#ops-body .named-list form input{width:100%;min-height:42px;margin-top:5px}
+#ops-body .named-list form .btn{grid-column:auto;min-height:42px}
+.admin-workspace .admin-grid:has(>.structure-card){grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:850px){.admin-workspace .admin-grid:has(>.structure-card){grid-template-columns:minmax(0,1fr)}}

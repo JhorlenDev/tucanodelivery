@@ -22,6 +22,7 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 | 16/12/2026 | Relatório de vendas do dia | Commit `feat: add daily sales report` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | A receber no relatório | Commit `feat: show outstanding balances on the sales report` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Edição e desativação de mesas e terminais | Commit `feat: edit and disable tables and cash terminals` no mesmo branch, ainda não enviado ao GitHub |
+| 16/12/2026 | Edição e arquivamento de categorias | Commit `feat: rename and archive product categories` no mesmo branch, ainda não enviado ao GitHub |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -407,12 +408,44 @@ A aba **Estrutura** agora tem uma lista de mesas e outra de terminais, cada item
 - `PATCH /api/v1/service/<filial>/tables/<mesa>/` e `.../cash/terminals/<terminal>/`, com `name` e `active`.
 - As listagens ganharam `in_use`.
 - Regras em `update_table` e `update_terminal`, com o mesmo bloqueio de filial usado ao abrir conta ou caixa.
-- Tela em `frontend/modules/operations/service-points.js`.
+- Tela em `frontend/modules/operations/named-list.js`.
 
 ### Verificação
 
 - 168 testes automatizados passando (9 novos): nome repetido, uso em aberto, permissões, isolamento entre empresas e nada apagado.
 - Roteiro automatizado no Firefox em `/gestao/` (computador e celular) e `/pdv/`, conferindo o que o atendimento e o caixa passam a mostrar.
+
+### Para atualizar
+
+`docker compose up -d --build`. Não há migração de banco.
+
+## 16/12/2026 — Edição e arquivamento de categorias
+
+As categorias só podiam ser criadas. A API já aceitava alterar, mas a tela não oferecia.
+
+### O que mudou
+
+Em **Gestão → Cardápio**, cada categoria aparece com a quantidade de produtos e os botões **Editar** (nome) e **Arquivar**/**Reativar**. Nada é apagado.
+
+- Arquivar tira da venda todos os produtos da categoria. A tela pergunta antes e diz quantos são.
+- Os produtos não são alterados: ao reativar a categoria, voltam como estavam.
+- Na lista de produtos, os afetados aparecem como **Fora da venda: categoria arquivada**.
+- Categoria arquivada não recebe produto novo.
+- O contador no topo da Gestão considera só as categorias ativas.
+
+### Correção feita junto
+
+No `/pdv/`, a **Venda** continuava com o cardápio antigo depois de uma alteração na Gestão, até clicar em Atualizar. Agora o cardápio é recarregado ao voltar para a Venda. O carrinho é mantido, e um item que saiu da venda é recusado ao registrar o pedido.
+
+### Para a equipe técnica
+
+- Usa o `PATCH /api/v1/catalog/<filial>/categories/<categoria>/` que já existia.
+- Categorias, mesas e terminais usam o mesmo componente, `frontend/modules/operations/named-list.js`.
+
+### Verificação
+
+- 175 testes automatizados passando (7 novos): nome repetido, produtos fora da venda, permissões, isolamento entre empresas e nada apagado.
+- Roteiro automatizado no Firefox em `/gestao/` (computador e celular) e `/pdv/`, conferindo a venda antes e depois de arquivar e reativar.
 
 ### Para atualizar
 
@@ -430,4 +463,4 @@ A aba **Estrutura** agora tem uma lista de mesas e outra de terminais, cada item
 - Quem não é da gestão não troca a própria senha.
 - O relatório mostra um dia por vez, sem exportar ou imprimir.
 - Para receber uma conta listada no relatório, é preciso ir até Pedidos.
-- As categorias só podem ser criadas: não podem ser renomeadas nem arquivadas pela tela.
+- Não dá para mudar um produto de categoria pela tela.

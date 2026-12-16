@@ -229,7 +229,7 @@ async function showOps(mode){
   if(name){identity.display_name=name;$("operator-name").textContent=name;}
  }});
 }
-if(fullStation){const sale=action("Venda",async()=>{opMode="sale";showView("sale");},"cart");sale.dataset.mode="sale";sale.dataset.roles=sellRoles.join(",");$("ops-nav").append(sale);}
+if(fullStation){const sale=action("Venda",async()=>{opMode="sale";showView("sale");setTimeout(()=>refreshCatalog());},"cart");sale.dataset.mode="sale";sale.dataset.roles=sellRoles.join(",");$("ops-nav").append(sale);}
 for(const [id,label,roles] of [["orders","Pedidos","owner,manager,attendant,cashier"],["kitchen","Cozinha","owner,manager,kitchen"],["cash","Caixa","owner,manager,cashier"],["report","Relatório","owner,manager"],["admin","Gestão","owner,manager"]]){const button=action(label,()=>showOps(id),id);button.dataset.mode=id;button.dataset.roles=roles;$("ops-nav").append(button);}
 if(stationKey!=="cozinha"){refreshButton=action("Atualizar",()=>showOps(opMode),"refresh");$("ops-nav").append(refreshButton);}
 const operatorBadge=node("span","","operator-badge");operatorBadge.id="operator-name";document.querySelector(".top-actions").insertBefore(operatorBadge,$("logout"));
