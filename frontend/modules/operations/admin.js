@@ -195,7 +195,15 @@ export async function renderAdminOperations(context) {
     const info = node("div", "", "station-row-info");
     info.append(node("strong", item.name), node("small", `${money(item.price)}${item.active ? " • Disponível" : " • Indisponível"}`));
     const controls = node("div", "", "admin-row-actions");
-    controls.append(action("Editar", () => showProductEditor(item.id)));
+    const edit = action("Editar", () => showProductEditor(item.id));
+    const iconAction = (button, glyph, label) => {
+      button.replaceChildren(icon(glyph));
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.classList.add("admin-icon-action");
+      return button;
+    };
+    controls.append(iconAction(edit, "edit", `Editar ${item.name}`));
     const toggle = action(item.active ? "Arquivar" : "Reativar", async () => {
       if (item.active && !confirm(`Arquivar ${item.name}? O produto sairá do atendimento, mas continuará nos pedidos antigos.`)) return;
       await api(catalog(`products/${item.id}/`), "PATCH", {active: !item.active});
@@ -203,7 +211,7 @@ export async function renderAdminOperations(context) {
       await showOps("admin");
     });
     toggle.classList.add(item.active ? "btn-danger-quiet" : "btn-success-quiet");
-    controls.append(toggle);
+    controls.append(iconAction(toggle, item.active ? "archive" : "restore", `${item.active ? "Arquivar" : "Reativar"} ${item.name}`));
     line.append(visual, info, controls);
     productsList.append(line);
   }
