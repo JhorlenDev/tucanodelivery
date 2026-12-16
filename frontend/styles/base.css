@@ -27,3 +27,8 @@ button:disabled{cursor:not-allowed}
 }
 .cart-line .item-extra,.cart-line .item-note{grid-column:1/-1;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
 .cart-line .item-note{font-style:italic}
+/* Troco do pagamento em dinheiro. */
+#ops-body .change-line,#ops-body .change-notice{margin:0;padding:12px 14px;border-radius:11px;background:#e5f5ec;color:#146342;font-size:18px;font-weight:800}
+#ops-body .change-line{grid-column:1/-1;flex-basis:100%}
+#ops-body .change-line.is-missing{background:#fdeeec;color:#8d3d34}
+#ops-body .change-notice{margin:0 0 16px}

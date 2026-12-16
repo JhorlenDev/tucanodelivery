@@ -4,6 +4,8 @@ import {field, orderDate, pick, row} from "../station-helpers.js";
 import {showActionSuccess} from "../feedback.js";
 
 const methodNames = {cash: "Dinheiro", pix: "Pix", credit: "Crédito", debit: "Débito", other: "Outro"};
+// Contas em centavos, para o troco não sofrer com arredondamento.
+const cents = value => Math.round(Number(value) * 100);
 
 export function createPaymentPanels(context) {
   const {api, all, service, ops, action, form, keyed, showOps, canReverse} = context;
@@ -53,7 +55,46 @@ export function createPaymentPanels(context) {
     return entry;
   }
 
-  async function paymentPanel(type, id) {
+  // Só o valor da venda é registrado; o dinheiro entregue serve para calcular o troco.
+  function paymentForm(type, id, balance, session, method) {
+    const amount = field("Valor a pagar", "number", balance.balance);
+    amount.input.min = "0.01";
+    const tendered = field("Cliente entregou (opcional)", "number");
+    tendered.input.required = false;
+    tendered.input.min = "0.01";
+    tendered.input.value = "";
+    const change = node("p", "", "change-line");
+    change.setAttribute("aria-live", "polite");
+    const given = () => method.input.value === "cash" && tendered.input.value !== "" ? cents(tendered.input.value) : null;
+    const showChange = () => {
+      const cash = method.input.value === "cash";
+      tendered.label.hidden = !cash;
+      // Campo escondido e inválido travaria o envio sem avisar.
+      tendered.input.disabled = !cash;
+      const received = given(), due = cents(amount.input.value);
+      change.hidden = received === null || due <= 0;
+      if (change.hidden) return;
+      change.classList.toggle("is-missing", received < due);
+      change.textContent = received < due ? `Faltam ${money((due - received) / 100)}`
+        : received === due ? "Sem troco" : `Troco: ${money((received - due) / 100)}`;
+    };
+    method.input.onchange = showChange;
+    amount.input.oninput = showChange;
+    tendered.input.oninput = showChange;
+    showChange();
+    return form([session, method, amount, tendered, {label: change}], "Registrar pagamento", async () => {
+      const due = cents(amount.input.value), received = given();
+      if (method.input.value === "cash" && due > cents(balance.balance)) throw Error("O valor a pagar passa do saldo. Para calcular o troco, digite o dinheiro do cliente em “Cliente entregou”.");
+      if (received !== null && received < due) throw Error("O cliente entregou menos que o valor a pagar. Para receber só uma parte, altere “Valor a pagar”.");
+      await keyed("payments/", {[`${type}_id`]: id, cash_session_id: session.input.value, method: method.input.value, amount: amount.input.value});
+      const back = received === null ? 0 : (received - due) / 100;
+      showActionSuccess("Recebimento registrado", back ? `Troco: ${money(back)}` : "Valor lançado no caixa");
+      // O aviso de sucesso some logo; o troco fica na tela até sair dela.
+      await paymentPanel(type, id, back ? `Troco a devolver: ${money(back)} (cliente entregou ${money(received / 100)}).` : "");
+    });
+  }
+
+  async function paymentPanel(type, id, notice = "") {
     const [balance, sessions, terminals, payments] = await Promise.all([
       api(service(`finance/${type}/${id}/balance/`)),
       all(service("cash/sessions/?state=open")),
@@ -70,21 +111,20 @@ export function createPaymentPanels(context) {
       totals.append(tile);
     }
     ops.append(totals);
+    if (notice) {
+      const line = node("p", notice, "change-notice");
+      line.setAttribute("role", "status");
+      ops.append(line);
+    }
     if (Number(balance.balance) > 0 && !sessions.length) ops.append(node("p", "Abra um caixa em seu usuário antes de registrar um recebimento.", "ops-help"));
 
     const sessionOptions = sessions.map(item => ({id: item.id, name: `${terminals.find(terminal => terminal.id === item.terminal)?.name || "Terminal"} • aberto ${orderDate(item.opened_at)}`}));
     const session = pick("Caixa aberto", sessionOptions);
     const method = pick("Forma de pagamento", Object.entries(methodNames).map(([id, name]) => ({id, name})));
-    const amount = field("Valor recebido", "number", balance.balance);
-    amount.input.min = "0.01";
     if (Number(balance.balance) > 0 && sessions.length) {
       ops.append(
         node("p", "Registre apenas valores que você já recebeu. Você pode lançar mais de uma forma de pagamento.", "ops-help"),
-        form([session, method, amount], "Registrar valor recebido", async () => {
-          await keyed("payments/", {[`${type}_id`]: id, cash_session_id: session.input.value, method: method.input.value, amount: amount.input.value});
-          showActionSuccess("Recebimento registrado", "Valor lançado no caixa");
-          await paymentPanel(type, id);
-        }),
+        paymentForm(type, id, balance, session, method),
       );
     }
     if (type === "tab" && Number(balance.balance) === 0) {

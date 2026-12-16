@@ -17,6 +17,7 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 | 16/12/2026 | Adicionais pela Gestão | Commit `feat: manage product add-ons on the management screen` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Uma área por vez na tela completa | Commit `feat: show one area at a time on the full station` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Adicionais e observação no carrinho | Commit `feat: show add-ons and notes in the cart` no mesmo branch, ainda não enviado ao GitHub |
+| 16/12/2026 | Troco no pagamento em dinheiro | Commit `feat: calculate change for cash payments` no mesmo branch, ainda não enviado ao GitHub |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -247,6 +248,27 @@ Antes, o carrinho mostrava só quantidade, nome e preço. Os adicionais e a obse
 
 Recarregar a página.
 
+## 16/12/2026 — Troco no pagamento em dinheiro
+
+Antes, o caixa não calculava troco, e digitar o dinheiro entregue pelo cliente dava "Pagamento excede o saldo".
+
+### O que mudou
+
+- O campo "Valor recebido" passou a se chamar **Valor a pagar**, e o botão, **Registrar pagamento**.
+- Em dinheiro há o campo opcional **Cliente entregou**, com o troco (ou quanto falta) calculado na hora.
+- Depois de registrar, o troco a devolver continua na tela.
+- Dinheiro a menos que o valor a pagar não é registrado. Para receber só uma parte, altera-se o valor a pagar.
+- **Decisão:** o sistema registra apenas o valor da venda, como antes. Quanto o cliente entregou e o troco não são guardados, então não aparecem no histórico.
+
+### Verificação
+
+- Roteiro automatizado no Firefox: troco exato, a mais e a menos, pagamento parcial, centavos, Pix, conferência do caixa e tela de celular. Os roteiros de pagamento anteriores foram repetidos.
+- Não há mudança no backend.
+
+### Para atualizar
+
+Recarregar a página.
+
 ## Pendências observadas
 
 - O aviso de cancelamento é só visual, sem som.
@@ -254,5 +276,4 @@ Recarregar a página.
 - A tela de Caixa ainda carrega e lista todas as sessões já fechadas.
 - O histórico de pedidos não tem filtro por data.
 - Os adicionais são por produto: para repetir os mesmos molhos em vários itens, é preciso cadastrar em cada um.
-- O caixa não calcula troco.
 - Para produção: o ambiente usa o servidor de desenvolvimento do Django, e as imagens enviadas não são servidas com `DEBUG` desligado.

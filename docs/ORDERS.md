@@ -19,6 +19,9 @@
 - A cozinha é avisada por 15 minutos: faixa no topo e ficha destacada na etapa em que o pedido estava, sem botões de ação. Pedidos que já saíram para entrega não entram no aviso.
 - API do aviso: `GET /api/v1/service/<filial>/production/?cancelled=1`.
 
+## Pagamento em dinheiro
+- O registro guarda só o valor aplicado à venda. O dinheiro entregue pelo cliente e o troco são calculados na tela e não são armazenados.
+
 ## Estorno
 - Somente gerente ou proprietário. Pode ser parcial, até o valor ainda não estornado.
 - O pagamento original não é alterado nem apagado; o estorno é um registro à parte, com motivo e autor.
