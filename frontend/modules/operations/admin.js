@@ -89,18 +89,27 @@ export async function renderAdminOperations(context) {
     open.type = "button"; open.onclick = () => { error.textContent = ""; dialog.showModal(); };
     toolbar.append(open); card.append(toolbar, dialog);
   }
-  function attachSearch(card, list, placeholder) {
+  function attachSearch(card, list, placeholder, filterCategories = null) {
     const wrap = node("label", "", "admin-search");
     const input = node("input", ""); input.type = "search"; input.placeholder = placeholder;
     input.setAttribute("aria-label", placeholder);
     wrap.append(icon("search"), input);
-    input.oninput = () => {
+    const categoryFilter = filterCategories ? node("select", "", "admin-category-filter") : null;
+    if (categoryFilter) {
+      categoryFilter.setAttribute("aria-label", "Filtrar por categoria");
+      for (const item of [{id: "", name: "Todas as categorias"}, ...filterCategories]) {
+        const option = node("option", item.name); option.value = item.id; categoryFilter.append(option);
+      }
+    }
+    const applyFilters = () => {
       const normalize = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
       const query = normalize(input.value.trim());
-      for (const row of list.children) row.hidden = !normalize(row.textContent).includes(query);
+      for (const row of list.children) row.hidden = !normalize(row.textContent).includes(query) || Boolean(categoryFilter?.value && row.dataset.category !== categoryFilter.value);
     };
     const toolbar = card.querySelector(".admin-toolbar");
-    if (toolbar) toolbar.prepend(wrap); else card.append(wrap);
+    input.oninput = applyFilters;
+    if (categoryFilter) categoryFilter.onchange = applyFilters;
+    if (toolbar) { toolbar.prepend(wrap); if (categoryFilter) wrap.after(categoryFilter); } else { card.append(wrap); if (categoryFilter) card.append(categoryFilter); }
   }
   function simpleList(items, glyph) {
     const list = node("div", "", "admin-entity-list admin-simple-list");
@@ -183,6 +192,7 @@ export async function renderAdminOperations(context) {
   const productsList = node("div", "", "admin-entity-list product-list");
   for (const item of products) {
     const line = node("div", "", "admin-entity-row product-row");
+    line.dataset.category = String(item.category ?? "");
     const visual = node("div", item.name.charAt(0), "admin-product-thumb");
     if (item.image_url) {
       const image = document.createElement("img");
@@ -216,7 +226,7 @@ export async function renderAdminOperations(context) {
     productsList.append(line);
   }
   if (!products.length) productsList.append(node("p", "Nenhum produto cadastrado.", "admin-summary"));
-  attachSearch(productCard, productsList, "Buscar produto");
+  attachSearch(productCard, productsList, "Buscar produto", categories);
   productCard.append(productsList);
 
   const tableCard = section("Mesas", "Organize os pontos de atendimento da filial.", panels.tables, true);
