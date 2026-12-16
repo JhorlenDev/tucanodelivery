@@ -1,5 +1,5 @@
 import {icon, withIcon} from "./ui.js";
-import {money,formatQuantity,newRequestKey,modalityLabels,channelLabels,orderNumber,elapsedTime,orderDisplayStatus} from "./domain.js";
+import {money,formatQuantity,newRequestKey,modalityLabels,channelLabels,orderNumber,elapsedTime,orderDisplayStatus,choiceRule} from "./domain.js";
 import {stations} from "./stations.js";
 import {showActionSuccess} from "./feedback.js";
 import {printOrder as printOrderBase} from "./printing.js";
@@ -13,6 +13,7 @@ import {renderCashOperations} from "./operations/cash.js";
 import {renderAdminOperations} from "./operations/admin.js";
 import {renderOrdersOperations} from "./operations/orders.js";
 import {renderKitchenOperations} from "./operations/kitchen.js";
+import {renderProductOptions} from "./operations/product-options.js";
 import {buildOrderTicket} from "./order-ticket.js";
 import {createPaymentPanels} from "./operations/payments.js";
 const $ = id => document.getElementById(id);
@@ -105,8 +106,8 @@ function choose(p){
  let details=$("option-details");if(!details){details=node("div","","option-details");details.id="option-details";$("option-title").after(details);}details.replaceChildren();
  if(p.image_url){const photo=document.createElement("img");photo.className="option-photo";photo.src=p.image_url;photo.alt="";photo.onerror=()=>photo.remove();details.append(photo);}
  const copy=node("div","","option-copy"),category=categories.find(item=>item.id===p.category);copy.append(node("span",category?.name||"Produto","option-category"),node("p",p.description||"Descrição não cadastrada.","option-description"),node("strong","Preço base: "+money(p.price),"option-price"));details.append(copy);
- $("groups").replaceChildren(...groups.filter(g=>g.product===p.id).map(g=>{
-   const fs=document.createElement("fieldset"); fs.dataset.group=g.id; fs.append(node("legend",g.name+" ("+g.min_choices+"–"+g.max_choices+")"));
+ $("groups").replaceChildren(...groups.filter(g=>g.product===p.id&&(g.min_choices>0||options.some(o=>o.group===g.id))).map(g=>{
+   const fs=document.createElement("fieldset"); fs.dataset.group=g.id; fs.append(node("legend",g.name+" · "+choiceRule(g.min_choices,g.max_choices)));
    for(const o of options.filter(o=>o.group===g.id)){const l=document.createElement("label"), i=document.createElement("input"); i.type="checkbox"; i.value=o.id; l.append(i,document.createTextNode(o.name+" "+money(o.price_delta))); fs.append(l);}
    return fs;
  })); $("options").setAttribute("aria-labelledby","option-title");$("option-title").setAttribute("tabindex","-1");$("options").showModal();$("option-title").focus({preventScroll:true});
@@ -154,7 +155,7 @@ $("reload").textContent="Atualizar";withIcon($("reload"),"refresh");const search
 const ops = $("ops-body"), opsMsg = $("ops-message");
 let opMode="orders", opBusy=false, retryAction=null;
 function action(label,fn,iconName){const b=node("button",label,"btn");b.type="button";if(iconName)withIcon(b,iconName);b.onclick=()=>execute(fn);return b;}
-async function execute(fn){if(opBusy||busy||pending||!branch)return;opBusy=true;busy=true;renderCart();opsMsg.textContent="";try{await fn();}catch(e){opsMsg.textContent=e.message;}finally{opBusy=false;busy=false;renderCart();}}
+async function execute(fn){if(opBusy||busy||pending||!branch)return;opBusy=true;busy=true;renderCart();opsMsg.textContent="";try{await fn();}catch(e){opsMsg.textContent=e.message;opsMsg.scrollIntoView({block:"nearest"});}finally{opBusy=false;busy=false;renderCart();}}
 function form(fields,label,fn,iconName="plus"){const f=document.createElement("form");for(const x of fields)f.append(x.label);const b=withIcon(node("button",label,"btn btn-primary"),iconName);f.append(b);f.onsubmit=e=>{e.preventDefault();execute(async()=>{await fn();});};return f;}
 function stableKey(path,body){const signature=JSON.stringify([branch,path,body]);if(retryAction&&retryAction.signature!==signature)throw Error("Existe uma operação não confirmada. Reenvie os mesmos dados antes de iniciar outra.");if(!retryAction)retryAction={signature,key:newRequestKey()};return retryAction.key;}
 async function keyed(path,body){const key=stableKey(path,body);try{const result=await api(service(path),"POST",{...body,key});retryAction=null;return result;}catch(e){if(e.status>=400&&e.status<500&&e.status!==401&&e.status!==408&&e.status!==429)retryAction=null;throw e;}}
@@ -163,6 +164,9 @@ async function showProductEditor(id){
  const product=await api(catalog("products/"+id+"/")),back=action("Voltar para cadastros",()=>showOps("admin"));back.classList.add("order-back");ops.replaceChildren(back,node("h2","Editar produto"),node("p","As alterações valem para novos pedidos; vendas anteriores mantêm os preços registrados.","ops-help"));
  const name=field("Nome do produto","text",product.name),description=field("Descrição ou ingredientes","text",product.description||""),price=field("Preço","number",product.price),availability=pick("Disponibilidade",[{id:"active",name:"Disponível"},{id:"inactive",name:"Indisponível"}]),imageFile=field("Nova imagem do dispositivo","file"),imageUrl=field("Novo link da imagem (opcional)");description.input.required=false;description.input.placeholder="Ex.: queijo, tomate e orégano";availability.input.value=product.active?"active":"inactive";imageFile.input.required=false;imageFile.input.accept="image/jpeg,image/png,image/webp";imageUrl.input.type="url";imageUrl.input.required=false;imageUrl.input.placeholder="https://...";
  ops.append(form([name,description,price,availability,imageFile,imageUrl],"Salvar alterações",async()=>{const values={name:name.input.value,description:description.input.value,price:price.input.value,active:availability.input.value==="active"};if(imageUrl.input.value)values.image_url=imageUrl.input.value;let payload=values;if(imageFile.input.files[0]){payload=new FormData();for(const [key,value] of Object.entries(values))payload.append(key,String(value));payload.append("image",imageFile.input.files[0]);}await api(catalog("products/"+id+"/"),"PATCH",payload);showActionSuccess("Produto atualizado","Alterações salvas");await showOps("admin");}));
+}
+async function showProductOptions(id){
+ await renderProductOptions({all,api,catalog,productId:id,ops,action,form,showOps,onChange:(allGroups,allOptions)=>{groups=allGroups.filter(x=>x.active);options=allOptions.filter(x=>x.active);}});
 }
 async function showOrderDetails(id){
  const order=await api(service("orders/"+id+"/")),canPay=rolesFor(branch).some(role=>["owner","manager","cashier"].includes(role));
@@ -193,7 +197,7 @@ async function showOps(mode){
  if(mode==="orders")await renderOrdersOperations({all,api,service,ops,action,execute,paymentPanel,showOrderDetails,refreshTabs,updateTableChoices,getBranch:()=>branch,getMode:()=>opMode,isBusy:()=>busy||opBusy,stationKey,setTables:value=>{tables=value;},getTables:()=>tables,getTabs:()=>tabs,rolesFor});
  if(mode==="kitchen")await renderKitchenOperations({...kitchen,ops,opsMsg,action,api,service,buildTicket,showOps,rolesFor,branch,getFilter:()=>kitchenFilter,setFilter:value=>{kitchenFilter=value;},getModalityFilter:()=>kitchenModalityFilter,setModalityFilter:value=>{kitchenModalityFilter=value;},getCompletionDate:()=>kitchenCompletionDate,setCompletionDate:value=>{kitchenCompletionDate=value;}});
  if(mode==="cash")await renderCashOperations({all,api,service,ops,action,form,showOps,cashPanel});
- if(mode==="admin")await renderAdminOperations({all,api,service,catalog,branch,branchesInfo,rolesFor,ops,opsMsg,action,form,renderStoreContext,showOps,showProductEditor});
+ if(mode==="admin")await renderAdminOperations({all,api,service,catalog,branch,branchesInfo,rolesFor,ops,opsMsg,action,form,renderStoreContext,showOps,showProductEditor,showProductOptions});
 }
 for(const [id,label,roles] of [["orders","Pedidos","owner,manager,attendant,cashier"],["kitchen","Cozinha","owner,manager,kitchen"],["cash","Caixa","owner,manager,cashier"],["admin","Cadastros","owner,manager"]]){const button=action(label,()=>showOps(id),id);button.dataset.mode=id;button.dataset.roles=roles;$("ops-nav").append(button);}
 if(stationKey!=="cozinha")$("ops-nav").append(action("Atualizar",()=>showOps(opMode),"refresh"));

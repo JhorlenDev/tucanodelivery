@@ -2,6 +2,7 @@ export const modalityLabels={table:"Mesa",pickup:"Retirada",delivery:"Entrega",t
 export const orderStatusLabels={pending:"Aguardando preparo",preparing:"Em preparo",ready:"Pronto",completed:"Entregue",cancelled:"Cancelado"};
 export const channelLabels={cashier:"Caixa",attendant:"Atendimento",kiosk:"Totem",table:"Mesa",web:"Web",whatsapp:"WhatsApp",marketplace:"Marketplace"};
 export const completionLabels={table:"Entregue à mesa",pickup:"Retirado",takeaway:"Entregue para levar",delivery:"Entregue"};
+export function choiceRule(min,max){if(!min)return "Opcional, até "+max;return min===max?"Obrigatório, escolher "+min:"Obrigatório, de "+min+" a "+max;}
 export const money=n=>Number(n).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 export const formatQuantity=value=>Number(value).toLocaleString("pt-BR",{maximumFractionDigits:3,useGrouping:false});
 export function newRequestKey(){if(globalThis.crypto?.randomUUID)return crypto.randomUUID();if(!globalThis.crypto?.getRandomValues)throw Error("Seu navegador não oferece geração segura de identificadores.");const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const hex=Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("");return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;}

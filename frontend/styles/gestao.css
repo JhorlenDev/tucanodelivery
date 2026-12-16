@@ -56,3 +56,31 @@ body.station-compact .admin-workspace .admin-card form{display:grid;grid-templat
  body.station-compact .admin-workspace .admin-card{padding:14px}body.station-compact .admin-workspace .admin-card form,.admin-workspace .admin-card-wide form{grid-template-columns:1fr;padding:11px}
  .member-list{grid-template-columns:1fr}.admin-entity-row{min-height:54px}.product-row{align-items:flex-start;flex-wrap:wrap}.product-row .station-row-info{align-self:center}.admin-row-actions{width:100%;justify-content:flex-end;padding-left:58px}
 }
+
+/* Adicionais de um produto. O prefixo #ops-body vence os estilos genéricos de formulário. */
+.ops-message,#ops-body{scroll-margin-top:90px}
+#ops-body .options-screen{display:grid;gap:10px;min-height:0}
+#ops-body .options-screen .admin-card{min-width:0;padding:16px;border:1px solid #dfe8e6;border-radius:13px;background:#fff}
+.options-intro h2{margin:0 0 4px}
+.options-intro p{margin:0;color:#71827f;font-size:11px}
+.option-group-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.option-group-title h3{margin:0}
+.option-group-title p{margin:3px 0 0;color:#566d68;font-size:11px}
+.option-group.is-archived .option-group-title,.option-row.is-archived .station-row-info{opacity:.55}
+#ops-body .options-screen .option-warning{margin:10px 0 0;padding:9px 11px;border-radius:9px;background:#fdf6e3;color:#7a5a12;font-size:11px}
+#ops-body .options-screen .option-warning.is-blocking{background:#fdeeec;color:#8d3d34;font-weight:700}
+#ops-body .options-screen form{display:grid;align-items:end;gap:10px;margin:10px 0 0;padding:12px;border:1px solid #e4ecea;border-radius:11px;background:#f7f9f8}
+#ops-body .options-screen form input{width:100%;min-height:42px;margin-top:5px}
+#ops-body .options-screen form .btn{grid-column:auto;min-height:42px}
+#ops-body .options-screen .option-add-form{grid-template-columns:minmax(0,1fr) 150px auto}
+#ops-body .options-screen .option-group-form{grid-template-columns:minmax(0,1fr) 150px 150px auto}
+#ops-body .options-screen .option-edit-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* O recuo dos botões no celular é das linhas com foto, não desta tela. */
+.options-screen .admin-row-actions{width:auto;margin-left:auto;padding-left:0}
+.option-row{flex-wrap:wrap}
+.option-row .station-row-info{flex:1 1 130px}
+@media (max-width:760px){
+ #ops-body .options-screen .option-add-form,#ops-body .options-screen .option-edit-form{grid-template-columns:minmax(0,1fr)}
+ #ops-body .options-screen .option-group-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #ops-body .options-screen .option-group-form label:first-child,#ops-body .options-screen .option-group-form .btn{grid-column:1/-1}
+}

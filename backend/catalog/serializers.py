@@ -53,6 +53,8 @@ class OptionGroupSerializer(serializers.ModelSerializer):
     class Meta:
         model = OptionGroup
         fields = ("id", "product", "name", "min_choices", "max_choices", "active")
+        # Sem o validador automático: a mensagem de nome repetido vem de validate().
+        validators = []
 
     def get_fields(self):
         fields = super().get_fields()
@@ -66,20 +68,21 @@ class OptionGroupSerializer(serializers.ModelSerializer):
         minimum = attrs.get("min_choices", getattr(self.instance, "min_choices", 0))
         maximum = attrs.get("max_choices", getattr(self.instance, "max_choices", 1))
         if minimum > maximum or maximum < 1:
-            raise serializers.ValidationError("Limites de seleção inválidos.")
+            raise serializers.ValidationError("O máximo deve ser pelo menos 1 e não pode ser menor que o mínimo.")
         product = attrs.get("product", getattr(self.instance, "product", None))
         name = attrs.get("name", getattr(self.instance, "name", None))
         qs = OptionGroup.objects.filter(product=product, name=name)
         if self.instance:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
-            raise serializers.ValidationError("Grupo já cadastrado.")
+            raise serializers.ValidationError("Já existe um grupo com este nome neste produto.")
         return attrs
 
 class ProductOptionSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProductOption
         fields = ("id", "group", "name", "price_delta", "active")
+        validators = []
 
     def get_fields(self):
         fields = super().get_fields()
@@ -96,5 +99,5 @@ class ProductOptionSerializer(serializers.ModelSerializer):
         if self.instance:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
-            raise serializers.ValidationError("Opção já cadastrada.")
+            raise serializers.ValidationError("Já existe uma opção com este nome neste grupo.")
         return attrs

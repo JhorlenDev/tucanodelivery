@@ -10,10 +10,11 @@ Registro das melhorias feitas a partir de 16/12/2026. Cada entrada informa o pro
 
 | Data | Entrega | Situação |
 | --- | --- | --- |
-| 16/12/2026 | Correções de uso e segurança | Commit `fix: harden login and cash payments, readable errors and quantities` no branch `fix/correcoes-pequenas`, ainda não enviado ao GitHub |
+| 16/12/2026 | Correções de uso e segurança | Commit `fix: harden login and cash payments, readable errors and quantities` no branch `melhorias/operacao`, ainda não enviado ao GitHub |
 | 16/12/2026 | Cancelamento de pedido e estorno | Commit `feat: cancel orders and reverse payments` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Aviso de cancelamento na cozinha | Commit `feat: warn the kitchen about cancelled orders` no mesmo branch, ainda não enviado ao GitHub |
 | 16/12/2026 | Tela de Pedidos mais leve | Commit `perf: paginate and filter the orders screen on the server` no mesmo branch, ainda não enviado ao GitHub |
+| 16/12/2026 | Adicionais pela Gestão | Commit `feat: manage product add-ons on the management screen` no mesmo branch, ainda não enviado ao GitHub |
 
 ## 16/12/2026 — Correções de uso e segurança
 
@@ -169,6 +170,37 @@ Com 400 contas já encerradas, a lista de contas passou de 9 requisições (66 k
 
 `docker compose up -d --build`. Não há migração de banco.
 
+## 16/12/2026 — Adicionais pela Gestão
+
+Antes, grupos e opções (molhos, extras, tamanhos) só podiam ser cadastrados chamando a API. O dono do estabelecimento não tinha como criar, mudar preço ou tirar um item que acabou.
+
+### O que mudou
+
+- Em **Gestão → Cardápio**, cada produto ganhou o botão **Adicionais**, com a quantidade de grupos ativos.
+- A tela do produto cria, edita, arquiva e reativa grupos e opções. Nada é apagado.
+- A regra de cada grupo aparece por extenso: "Opcional, até 2" ou "Obrigatório, de 1 a 3". A janela de venda passou a usar o mesmo texto no lugar de "(0–2)".
+- Aviso quando um grupo obrigatório não tem opções suficientes, porque nesse caso o produto não pode ser vendido.
+- Na venda, um grupo opcional sem opções ativas deixa de aparecer como um quadro vazio.
+
+### Correções feitas junto
+
+- Nome repetido respondia "Os campos product, name devem criar um set único". Agora diz qual nome já existe e onde.
+- Mensagens de erro agora aparecem na tela mesmo com a página rolada. Vale para todas as telas.
+
+### Para a equipe técnica
+
+- Novo módulo `frontend/modules/operations/product-options.js`, incluído na lista de arquivos liberados em `backend/config/urls.py`.
+- Os endpoints `option-groups/` e `options/` já existiam e não mudaram de formato. Só mudaram os textos de erro (`backend/catalog/serializers.py`).
+
+### Verificação
+
+- 129 testes automatizados passando (6 novos), cobrindo edição, arquivamento, acesso entre empresas e perfil sem permissão.
+- Roteiro automatizado no Firefox: cadastrar na Gestão, vender o item com o adicional, conferir o total e o ticket da cozinha, em `/gestao/` e `/pdv/`, em tela de computador e de celular. Os roteiros de cancelamento foram repetidos.
+
+### Para atualizar
+
+`docker compose up -d --build`. Não há migração de banco.
+
 ## Pendências observadas
 
 - O aviso de cancelamento é só visual, sem som.
@@ -176,6 +208,7 @@ Com 400 contas já encerradas, a lista de contas passou de 9 requisições (66 k
 - Em `/pdv/`, os filtros da cozinha aparecem sem estilo (o CSS só vale em `/cozinha/`).
 - A tela de Caixa ainda carrega e lista todas as sessões já fechadas.
 - O histórico de pedidos não tem filtro por data.
-- A Gestão não cadastra adicionais (só pela API).
+- O carrinho não mostra os adicionais escolhidos antes de registrar o pedido (aparecem depois, nos detalhes e no ticket).
+- Os adicionais são por produto: para repetir os mesmos molhos em vários itens, é preciso cadastrar em cada um.
 - O caixa não calcula troco.
 - Para produção: o ambiente usa o servidor de desenvolvimento do Django, e as imagens enviadas não são servidas com `DEBUG` desligado.

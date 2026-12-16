@@ -6,10 +6,11 @@ import {showActionSuccess} from "../feedback.js";
 let activeAdminTab = "catalog";
 
 export async function renderAdminOperations(context) {
-  const {all, api, service, catalog, branch, branchesInfo, rolesFor, ops, opsMsg, action, form, renderStoreContext, showOps, showProductEditor} = context;
-  const [categories, products, membersList] = await Promise.all([
+  const {all, api, service, catalog, branch, branchesInfo, rolesFor, ops, opsMsg, action, form, renderStoreContext, showOps, showProductEditor, showProductOptions} = context;
+  const [categories, products, optionGroups, membersList] = await Promise.all([
     all(catalog("categories/")),
     all(catalog("products/")),
+    all(catalog("option-groups/")),
     all(`/api/v1/branches/${branch}/team/`),
   ]);
   const currentBranch = branchesInfo.find(item => item.id === branch);
@@ -143,7 +144,11 @@ export async function renderAdminOperations(context) {
     const info = node("div", "", "station-row-info");
     info.append(node("strong", item.name), node("small", `${money(item.price)}${item.active ? " • Disponível" : " • Indisponível"}`));
     const controls = node("div", "", "admin-row-actions");
-    controls.append(action("Editar", () => showProductEditor(item.id)));
+    const groupCount = optionGroups.filter(group => group.product === item.id && group.active).length;
+    controls.append(
+      action("Editar", () => showProductEditor(item.id)),
+      action(groupCount ? `Adicionais (${groupCount})` : "Adicionais", () => showProductOptions(item.id)),
+    );
     const toggle = action(item.active ? "Arquivar" : "Reativar", async () => {
       if (item.active && !confirm(`Arquivar ${item.name}? O produto sairá do atendimento, mas continuará nos pedidos antigos.`)) return;
       await api(catalog(`products/${item.id}/`), "PATCH", {active: !item.active});

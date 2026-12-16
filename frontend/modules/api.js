@@ -1,4 +1,4 @@
-const fieldLabels={name:"Nome",username:"Usuário",password:"Senha",price:"Preço",amount:"Valor",quantity:"Quantidade",category:"Categoria",image:"Imagem",image_url:"Link da imagem",city:"Cidade / UF",company_name:"Nome da empresa",reason:"Motivo",opening_amount:"Saldo inicial",counted_amount:"Dinheiro contado"};
+const fieldLabels={name:"Nome",username:"Usuário",password:"Senha",price:"Preço",amount:"Valor",quantity:"Quantidade",category:"Categoria",image:"Imagem",image_url:"Link da imagem",city:"Cidade / UF",company_name:"Nome da empresa",reason:"Motivo",opening_amount:"Saldo inicial",counted_amount:"Dinheiro contado",min_choices:"Mínimo",max_choices:"Máximo",price_delta:"Preço adicional"};
 // A API devolve texto em "detail", listas ou um objeto por campo; aqui tudo vira frase.
 export function errorMessage(data){
   const messages=[];
